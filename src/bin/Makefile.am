@@ -87,7 +87,17 @@ maintainer-clean-local:
 RNAfold_SOURCES=RNAfold_cmdl.c RNAfold.c RNAfold_cpu_queue.c
 RNAfold_CPPFLAGS = ${AM_CPPFLAGS} -DCUDA
 
-RNAfold$(EXEEXT):  RNAfold.o RNAfold_cmdl.o RNAfold_cpu_queue.o
+# The ViennaRNA CUDA objects below appear on the LINK COMMAND but used to
+# be absent from this prerequisite list, so a rebuilt mfe_cuda.o (or any
+# .cu object) never relinked RNAfold and verification silently ran the OLD
+# binary. Verified broken 2026-09-04. They are built in ../ViennaRNA, which
+# SUBDIRS orders before src/bin, so make finds them present and up to date.
+RNAfold$(EXEEXT):  RNAfold.o RNAfold_cmdl.o RNAfold_cpu_queue.o \
+        ${top_builddir}/src/ViennaRNA/modular_decomposition.o \
+        ${top_builddir}/src/ViennaRNA/int_loop.o \
+        ${top_builddir}/src/ViennaRNA/hp_mb_loop.o \
+        ${top_builddir}/src/ViennaRNA/mb_loop_fast.o \
+        ${top_builddir}/src/ViennaRNA/mfe_cuda.o
 	$(nvld_verbose)${NVCC_LN} ${NVCC_LDFLAGS} -Xcompiler -pthread -o RNAfold$(EXEEXT) \
         RNAfold.o \
         RNAfold_cmdl.o \

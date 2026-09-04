@@ -236,6 +236,13 @@ libRNA.a: libRNA.la
     rm -f libtoolconfig.tmp \
   )
 
+# mfe_cuda.c #includes fill_arrays.c (mfe_cuda.c:1014), which in turn
+# #includes fill_arrays_loop.c. mfe_cuda.o is built by the generic .c.o
+# suffix rule, which does NOT consult .deps -- so editing either included
+# file rebuilt NOTHING and left a stale binary in place. Verified broken
+# 2026-09-04. Prerequisites only; the suffix rule still supplies the recipe.
+mfe_cuda.o: mfe_cuda.c stub2.h fill_arrays.c fill_arrays_loop.c
+
 ##mfe_cuda.o: mfe_cuda.c stub2.h fill_arrays.c fill_arrays_loop.c
 ##	${CC} -c -DSTUB ${AM_CPPFLAGS} ${AM_CFLAGS} mfe_cuda.c
 
