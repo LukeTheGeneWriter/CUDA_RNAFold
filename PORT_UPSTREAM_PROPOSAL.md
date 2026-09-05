@@ -1,9 +1,12 @@
 # Port Phase 1 — what to put to the ViennaRNA maintainers
 
-*Written 2026-09-05 against pristine ViennaRNA 2.7.2 (`~/vrna27/ViennaRNA-2.7.2`,
-`make check` 126/126, per `PORT_PHASE0.md`). Every line number below is from that
-tree. Every claim about behaviour was **run**, not read: the probes are frozen in
-`tests/upstream/` and reproduce in about a minute with `tests/upstream/run_probes.sh`.*
+*Written 2026-09-05 against pristine ViennaRNA 2.7.2 — the release tarball at
+`~/vrna27/ViennaRNA-2.7.2` (`make check` 126/126, per `PORT_PHASE0.md`) for
+Part 1, and a clone of upstream's git at the `v2.7.2` tag for Part 1b. Those are
+the same source: the tag is upstream `master` exactly (`1ffec79`). Every line
+number below is from that tree. Every claim about behaviour was **run**, not
+read: the probes are frozen in `tests/upstream/` and reproduce in about a minute
+with `tests/upstream/run_probes.sh`.*
 
 This is the phase that decides whether the CUDA path is upstreamable. It is a
 conversation with Lorenz, Stadler and Langdon, not an implementation — so what
@@ -11,7 +14,8 @@ follows is written to be **sent**, not to be merged.
 
 Three things go in the message, in this order:
 
-1. **Three defects in 2.7.2**, each with a reproducer and a measured effect.
+1. **Five defects in 2.7.2**, each with a reproducer and a measured effect —
+   three in the library (Part 1) and two that stop a build from git (Part 1b).
    They are independent of CUDA, submittable today, and they establish that we
    have read the tree carefully before asking for anything.
 2. **The problem we cannot solve without them**: there is no seam in `vrna_mfe()`
@@ -19,9 +23,13 @@ Three things go in the message, in this order:
 3. **A concrete, minimal proposal** for that seam plus a batch entry point,
    shaped to be useful to upstream on CPU even if no GPU backend ever exists.
 
+The two build defects are last in severity and first in contact: they are what
+the next person who clones the repository will hit, before reading a line of
+the library.
+
 ---
 
-# Part 1 — Three defects in 2.7.2, with reproducers
+# Part 1 — Three library defects in 2.7.2, with reproducers
 
 ## Defect A — auxiliary grammar rules are called with the wrong `i`
 
@@ -167,6 +175,96 @@ uniqueness of the id — two threads can hand out the same id. Our fork uses
 
 ---
 
+# Part 1b — Two defects that stop a build from git
+
+*Found 2026-09-05 while standing up a build of `master` from the repository
+rather than from a release tarball, which is what this project now develops
+against. Both are one-line fixes and neither affects a tarball build at all.*
+
+Building from git needs a larger toolchain than building the tarball, which is
+expected and fine: `autoconf`/`automake`/`libtool` for `autogen.sh`, `gengetopt`
+for the 25 `.ggo` files whose generated `src/bin/*_cmdl.[ch]` are not tracked,
+`makeinfo` for `man/RNAlib.info`, and the `src/dlib-*.tar.bz2` /
+`src/libsvm-*.tar.gz` bundles unpacked into `src/` as `configure` instructs.
+
+The two below are different: they are not real dependencies, they are places
+where a rule survives into a configuration that cannot satisfy it. Each one
+stops `make` dead, and each is invisible from a tarball because the tarball
+ships the artefact the rule would have produced.
+
+## Build defect 1 — a git build requires doxygen even with the manual disabled
+
+`doc/doxygen/Makefile.am` puts the consumer of the XML **outside** the guard
+that owns the only rule able to produce it:
+
+```make
+ 6  if WITH_REFERENCE_MANUAL
+ 8    REFERENCE_MANUAL_FILES_XML = xml/*
+14    if WITH_REFERENCE_MANUAL_BUILD
+24      $(REFERENCE_MANUAL_FILES_XML): doxygen-xml     <- the only rule
+26    endif WITH_REFERENCE_MANUAL_BUILD
+28  endif WITH_REFERENCE_MANUAL
+30  noinst_DATA = $(REFERENCE_MANUAL_FILES_XML)         <- outside both
+```
+
+`WITH_REFERENCE_MANUAL_BUILD` is `test "x$doxygen" != xno`
+(`m4/ac_rna_refman.m4:215`). So with doxygen absent, `noinst_DATA` still demands
+`xml/*` and nothing can build it:
+
+```
+make[2]: *** No rule to make target 'xml/*', needed by 'all-am'.  Stop.
+```
+
+**`--without-doc` does not avoid it.** Configuring from a pristine tree with
+doxygen forced absent (`ac_cv_path_doxygen=no`) and reading the two conditionals
+back out of `config.status`:
+
+| configure flags | `WITH_REFERENCE_MANUAL` | `..._BUILD` | result |
+|---|---|---|---|
+| *(none)* | **true** | false | **broken** |
+| `--without-doc` | **true** | false | **broken** |
+| `--without-doc-pdf --without-doc-html` | **true** | false | **broken** |
+| all three together | false | false | ok |
+
+So there *is* a workaround — disable all three — but the flag that reads as if
+it should be sufficient is not, and the failure it produces names neither doc
+nor doxygen. We did not trace *why* `--without-doc` alone leaves the conditional
+true; the four rows above are reproducible and the diagnosis is yours to make.
+(For the last row we confirmed the conditional clears, not a full build.)
+
+**Fix:** move `noinst_DATA` inside `if WITH_REFERENCE_MANUAL_BUILD`, so the
+files are demanded only where they can be produced.
+
+## Build defect 2 — `--without-python` breaks the man page build
+
+`doc/source/man/Makefile.am:38`:
+
+```make
+	$(man2rst_verbose)$(PYTHON3) ../../man2rst.py -i $< -o $@
+```
+
+With `--without-python`, `$(PYTHON3)` expands to **nothing**, so `make` tries to
+execute `man2rst.py` directly. It is tracked mode `100644`, so every one of the
+25 pages fails identically:
+
+```
+/bin/bash: line 1: ../../man2rst.py: Permission denied
+make[3]: *** [Makefile:743: RNA2Dfold.rst] Error 126
+```
+
+Invisible from a tarball, which ships the generated `.rst` files.
+
+**Fix:** either fall back to a plain `python3` when the bindings are disabled,
+or give `man2rst.py` a shebang and mode `755` so an empty `$(PYTHON3)` is
+harmless. We checked whether this is a pattern rather than a one-off: of 105
+tracked non-executable scripts, `man2rst.py` is the only one a `Makefile.am`
+invokes this way.
+
+Our own workaround needs no upstream change — pass `PYTHON3=$(command -v python3)`
+to `configure` — so this is reported rather than worked around in our tree.
+
+---
+
 # Part 2 — The problem we cannot solve on our own
 
 **`vrna_mfe()` has no seam.** `src/ViennaRNA/mfe/mfe.c:248`:
@@ -292,8 +390,8 @@ upstream *regardless* of that answer, which is why it is proposed on its own.
 
 # Status and what happens next
 
-- Part 1's three defects are ready to send today; they do not depend on
-  anything else in this project.
+- Part 1's three library defects and Part 1b's two build defects are ready to
+  send today; they do not depend on anything else in this project.
 - Part 2 and 3 are the design conversation. Phase 2 (the mechanical rebase of
   version-independent infrastructure onto 2.7.2) does **not** block on the
   answer — the offset tables, chunker, sweep driver and scratch pool are
@@ -313,3 +411,20 @@ Builds five binaries against the pristine tree's `libRNA.a` and prints the five
 verdicts above, including the two controls. The probes use only the public
 RNAlib API and contain no CUDA_RNAFold code, so they can be attached to an
 upstream issue as they are.
+
+The two build defects of Part 1b need no probe — they reproduce from a clone:
+
+```sh
+git clone https://github.com/ViennaRNA/ViennaRNA.git && cd ViennaRNA
+tar -xjf src/dlib-*.tar.bz2 -C src/ && tar -xzf src/libsvm-*.tar.gz -C src/
+./autogen.sh
+./configure --without-doc --without-python   # plus whatever else you exclude
+make
+```
+
+(with `gengetopt` and `makeinfo` installed, or it stops earlier on those — those
+two are genuine build-from-git requirements rather than defects). That sequence
+stops at `No rule to make target 'xml/*'` when doxygen is absent (defect 1), and
+at `../../man2rst.py: Permission denied` once past it (defect 2). Our own standup
+of that build, carrying the workaround for each, is `tools/standup_git_build.sh`
+on our `port27` branch.
