@@ -128,6 +128,16 @@ hits it. Two distinct hazards:
   (lines 158–160), so one thread's `window_size` / `min_loop_size` /
   `max_bp_span` can be returned inside another thread's parameters.
 
+**Both hazards were subsequently MEASURED** (2026-09-05, probes in
+`tests/upstream/`, written up in `PORT_UPSTREAM_PROPOSAL.md`), and the
+measurement refines what is written above. The torn table is observable **only
+when concurrent callers ask for different model details**: 15.7% of tables wrong
+across four temperatures, but 0 of 160 000 wrong when every thread uses identical
+model details — which is exactly what upstream's own `RNAfold -j` does, so the
+claim that it produces silently wrong energies overstates the case. The
+`window_size` hazard is the severe one: 97.4% of parameter sets carried another
+thread's window settings, against 0% in the single-threaded control.
+
 Timings, for context only (not a benchmark): 40 × 5601 nt took pristine 2.7.2
 389.9 s at `-j8` (peak RSS 1.33 GB) versus the fork's 126.3 s single-queue
 (2.12 GB) on a 4 GB 3050.
