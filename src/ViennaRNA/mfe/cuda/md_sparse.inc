@@ -304,6 +304,8 @@ md_sparse_alloc(const int nfiles, const size_t* row_off_H)
   gpuErrchk( cudaMalloc((void **)&d_sp_bad,  sizeof(int) * MD_SP_NBAD * 5) );
   gpuErrchk( cudaMemset(d_sp_len,  0, sizeof(int) * g_row_total) );
   gpuErrchk( cudaMemset(d_sp_stat, 0, sizeof(unsigned long long) * MD_SP_NSTAT) );
+  /* read back whole at teardown though only s[1] entries are used: initcheck saw the rest unwritten (A100 NS, 2026-10-29) */
+  gpuErrchk( cudaMemset(d_sp_bad,  0, sizeof(int) * MD_SP_NBAD * 5) );
   {
     /* INF, exactly: the previous row of the first row is no row at all */
     int *h = (int *)malloc(sizeof(int) * g_row_total);

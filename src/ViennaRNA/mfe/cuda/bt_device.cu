@@ -589,6 +589,10 @@ rnafold_dbt_prepare(struct vrna_fc_s *const *VC, const int nslots, const size_t 
    * clean (P2c smoke, 2026-10-16). Same stream orders the launch after the upload. */
   pthread_once(&g_dbt_once, dbt_stream_make);
   DBT_CK(cudaMemcpyAsync(d->d_blob, h, up, cudaMemcpyHostToDevice, g_dbt_stream));
+  /* f5 and the structure are copied back whole, but a record writes n+1 of its n+2 slots: zero both so the
+   * copy reads no unwritten byte (initcheck, A100 NS 2026-10-29). Same stream, so ordered before the kernel. */
+  DBT_CK(cudaMemsetAsync(d->d_blob + o_f5, 0, slots * sizeof(int), g_dbt_stream));
+  DBT_CK(cudaMemsetAsync(d->d_blob + o_str, 0, slots, g_dbt_stream));
   DBT_CK(cudaStreamSynchronize(g_dbt_stream));
   free(h);
   free(sp_off);
