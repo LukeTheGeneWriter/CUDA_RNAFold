@@ -770,8 +770,7 @@ load_my_c_kernel(const int nfiles, const int i_row, /*const int turn,*/ const in
  * -- starting with the row just written. So int_loop must READ the ring
  * (c_ring_reader, int_loop_dev.h), and the ring must hold every row it can reach;
  * those 31 rows are distinct mod 32. The triangle then has no reader during the
- * sweep at all (md reads c from row buffers; row fusion does write it, and is
- * refused below), so the
+ * sweep at all (md reads c from row buffers), so the
  * flush only has to beat the ring's own overwrite: row r's slot is reused by row
  * r-32, and with K <= 32 every flush lands, in cell-stream order, before that.
  *
@@ -801,13 +800,6 @@ c_flush_rows(void)
   return v;
 }
 
-static int
-c_env_on(const char* name)
-{
-  const char* e = getenv(name);
-  return (e && e[0] && e[0] != '0') ? 1 : 0;
-}
-
 
 /* This chunk's decision. Every refusal is silent in the answer (the triangle path
  * is byte-identical), so say which, once. */
@@ -817,7 +809,6 @@ rnafold_c_ring(void)
   if(!c_ring_asked()) return 0;
   const char* why = NULL;
   if(!rnafold_gpu_sweep())                why = "off the GPU-resident sweep the host path owns new_C";
-  else if(c_env_on("RNA_ROW_FUSE"))       why = "RNA_ROW_FUSE writes the triangle from its fused kernel";
   static int said = 0;
   if(!said) {
     said = 1;
@@ -930,8 +921,8 @@ load_my_c(const int nfiles,
   // INVERTED, AND LIVE SINCE 709a072e (2026-09-05). "In case of earlier errors" is a
   // debug check, but NDEBUG is the RELEASE macro: this was dead until -DNDEBUG first
   // reached nvcc, and since then every release build has drained the whole device
-  // once per sweep row, here. RNA_ROW_FUSE never calls load_my_c(), so it deletes
-  // this sync as a side effect -- which confounds the fusion's measured win.
+  // once per sweep row, here. (Row fusion, deleted in cleanup D4, skipped load_my_c() and
+  // so this sync too -- which confounded its measured win.)
   //
   // OFF BY DEFAULT since 2026-09-30 (A100: -1.0 % alone, -3.0 % with md's row sync
   // gone, byte-identical); RNA_LOAD_MY_C_SYNC=1 restores it. Cross-stream order no longer leans on
@@ -1624,16 +1615,8 @@ int_loop_i(const int nfiles,
 }
 
 
-/* ---- RNA_ROW_FUSE: the my_c triangle, for the fused row kernel -------------
- * hp_mb_3p + new_c + load_my_c are three launches per row that are element-wise
- * in j and chain within ONE cell: new_c(j) reads only hp_mb(j)'s outputs, and
- * load_my_c(j) reads only new_c(j)'s. So one thread can run all three with no
- * barrier -- see row_cells_kernel in hp_mb_loop.cu, which is where the fused
- * kernel lives because two of the three cells are defined there.
- *
- * It needs the two buffers that live on THIS side: the my_c triangle it writes
- * and that triangle's per-record base. Same shape and the same validity window
- * as int_loop_row_buffers() above. */
+/* ---- the my_c triangle and its per-record base, for rnafold_tri_checksum()
+ * (modular_decomposition.cu). Same validity window as int_loop_row_buffers() above. */
 extern "C" /*PUBLIC*/ void
 int_loop_my_c_buffers(int** my_c_out, const size_t** tri_off_H_out) {
   if(my_c_out)       *my_c_out       = d_my_c;

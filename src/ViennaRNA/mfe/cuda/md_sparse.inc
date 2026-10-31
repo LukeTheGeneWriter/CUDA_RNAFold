@@ -168,11 +168,12 @@ md_sparse_slots(const int j)
   return md_sparse_entry() == 4 ? (c + 31) & ~(size_t)31 : c;
 }
 
-/* Why the lists cannot run on this configuration (PORT_SPARSE_MD.md section 9), or NULL. */
+/* Why the lists cannot run on this configuration (PORT_SPARSE_MD.md section 9), or NULL.
+ * None today: the one refusal, the md tile path, went with it in cleanup D4. Kept as the hook
+ * the three callers below already ask. */
 static const char*
 md_sparse_refusal(void)
 {
-  if (rnafold_md_tile_cb() > 0)       return "the tile path (RNA_MD_TILE_CB)";
   return NULL;
 }
 

@@ -149,8 +149,8 @@ gitignored `tools/make_nb_n5a.py`, rehearsed on the laptop):
 - the default for the backtrack pipeline (`RNA_BT_PIPELINE`) and, after it, the device trace
   (`RNA_DEVICE_BT`, N5 P4);
 - the budgets on a large card, including the CUDA context's own memory;
-- the final pre-cleanup vs post-cleanup comparison, and the D4 verdict (keep the md tile and
-  row-fusion paths only if they pay);
+- the final pre-cleanup vs post-cleanup comparison, and the D4 verdict (in, 2026-10-28: neither
+  the md tile path nor row fusion paid, and both are deleted; last tree 76882ea1);
 - the cost model's CPU-side constants on a server host (today they are the laptop's).
 
 **Decisions still open:** the N5a AUTO gate (PORT_BACKTRACK_PIPELINE.md section 11, G1-G3),

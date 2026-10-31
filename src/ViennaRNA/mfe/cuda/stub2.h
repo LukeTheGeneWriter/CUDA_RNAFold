@@ -605,31 +605,6 @@ PUBLIC int          *rnafold_rowtab_ih_host(const int i);
 PUBLIC const size_t *rnafold_rowtab_size(const int i);
 PUBLIC const size_t *rnafold_rowtab_side(const int i);
 PUBLIC const int    *rnafold_rowtab_ih(const int i);
-/* Blocked md stage 3a.2 (device.cu): a column block of row i. Fill the two host tables
- * (stride nfiles+2: widths clipped to the block, the column shift in slot nfiles+1),
- * then rnafold_tile_begin(i) makes row i's lookups return them until
- * rnafold_tile_end(). RNA_MD_TILE_CB=N runs every row as N-column blocks (3a'). */
-PUBLIC size_t       *rnafold_tile_size_host(void);
-PUBLIC size_t       *rnafold_tile_side_host(void);
-PUBLIC void          rnafold_tile_begin(const int i);
-PUBLIC void          rnafold_tile_end(void);
-PUBLIC int           rnafold_md_tile_cb(void);
-PUBLIC int           rnafold_md_tile_rb(void);        /* stage 3b: rows per block-row */
-PUBLIC int           rnafold_md_tile_reverse(void);   /* stage 3b negative control */
-PUBLIC int           rnafold_md_tile_fuse(void);      /* stage 3e-fuse, device.cu */
-/* 3e-fuse: the step's hp_mb_3p + stack row + new_c + c store + fML scan as one launch
- * (hp_mb_loop.cu). 1 = handled, 0 = the caller runs the separate phases. */
-PUBLIC int           tile_front_i(const int nfiles, const int i, const int turn,
-                                  const int length, const int noGUclosure, const int noLP,
-                                  const size_t* size_off_H);
-PUBLIC void          rnafold_md_ring_select(const int i);   /* modular_decomposition.cu */
-PUBLIC void          rnafold_cc_ring_select(const int i, const int fill);   /* hp_mb_loop.cu */
-/* RNA_ROW_FUSE: hp_mb_3p + new_c + load_my_c as one launch. 1 = handled, 0 = run
- * the three phases separately (noLP and RNA_STREAM_OVERLAP are refused). */
-PUBLIC int           row_cells_i(const int nfiles, vrna_fold_compound_t **VC,
-                                 const int i, const int turn, const int length,
-                                 const int noGUclosure, const int noLP,
-                                 const size_t* size_off_H, const int* i_H);
 /* Retired knobs (device.cu): each one that is set says so, once, and is otherwise ignored. */
 PUBLIC void          rnafold_retired_knobs(void);
 PUBLIC void          rnafold_rowtab_upload_all(void);

@@ -32,8 +32,6 @@ Most of these announce themselves on stderr when set. A variable that has been
 | `RNA_MD_SPARSE_NEGCTL=1` | drops the scan term from the sparse md |
 | `RNA_INT_LOOP_LYNGSO_NEGCTL=1` / `=2` | drops the Lyngsø carry / the e-ring writes |
 | `RNA_BT_PIPELINE_NEGCTL=1` | zeroes the retained c triangle before the backtrack fetch |
-| `RNA_MD_TILE_FUSE_NEGCTL=1` | runs the fused scan before the c chain (flagged path, below) |
-| `RNA_MD_TILE_REVERSE=1` | runs the column blocks right to left (flagged path, below) |
 
 ## Tracing and timing (T2)
 
@@ -106,17 +104,10 @@ matrix pin the ones the cleanup kept.
 |---|---|---|
 | `RNA_HP_TABLE` | on | hairpin length term from a host-built table; `0` computes it per cell |
 | `RNA_FML_SCAN_THREADS` | `256` | threads per fML scan block |
-| `RNA_HP_MB_BLOCK_SIZE`, `RNA_NEW_C_BLOCK_SIZE`, `RNA_STACK_ROW_BLOCK_SIZE`, `RNA_FML_PREV_BLOCK_SIZE`, `RNA_ROW_FUSE_BLOCK_SIZE` | occupancy | block sizes |
+| `RNA_HP_MB_BLOCK_SIZE`, `RNA_NEW_C_BLOCK_SIZE`, `RNA_STACK_ROW_BLOCK_SIZE`, `RNA_FML_PREV_BLOCK_SIZE` | occupancy | block sizes |
 
-**Flagged: kept pending final tests (cleanup decision D4)**
+**Retired with cleanup D4 (A100 N5a, 2026-10-28):** the md tile path (`RNA_MD_TILE_CB`, `_RB`,
+`_REVERSE`, `_FUSE`, `_FUSE_NEGCTL`) and row fusion (`RNA_ROW_FUSE`, `RNA_ROW_FUSE_BLOCK_SIZE`)
+were both slower than the default on the A100 (row fusion +8.2 %, the tile path +123.7 % at
+400 × 5601) and are deleted; setting one prints IGNORED. Their last tree is 76882ea1.
 
-These are off by default. They are kept until a final measurement decides; if they do
-not pay, they are deleted against the `pre-cleanup` / `post-cleanup` tags named in the
-source comment at the fusion code.
-
-| Variable | Default | Effect |
-|---|---|---|
-| `RNA_MD_TILE_CB=N` | `0` | each row runs as N-column blocks; needs `RNA_STREAM_OVERLAP=0`, `RNA_CUDA_GRAPH=0`, `RNA_C_RING=0`, `RNA_ROW_BATCH=0` |
-| `RNA_MD_TILE_RB=N` | `1` | with `RNA_MD_TILE_CB`: N rows per block-row, column-block major |
-| `RNA_MD_TILE_FUSE` | on under `RNA_MD_TILE_CB` | a step's c chain and fML scan in one launch |
-| `RNA_ROW_FUSE=1` | off | hp_mb_3p + new_c + load_my_c as one kernel per row |

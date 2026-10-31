@@ -380,7 +380,8 @@ static int g_md_tail_row = -1;
  * contains every older row's, and whatever a slot held N rows ago is overwritten
  * before it is read (the argument md_snapshot_dml() already makes for depth 2). That
  * proves the allocation, prefill, teardown and VRAM accounting of N slots on the
- * path that exists today, before stage 3b's schedule needs them.
+ * path that exists today, for stage 3b's schedule -- the md tile path, deleted in
+ * cleanup D4; the rings stay, as RNA_MD_RING_DEPTH's diagnostic.
  *
  * FREE BY ALLOCATION. teardown_gpu() used to free whatever d_dml/d_dml1 pointed at,
  * which at depth 2 is always the two allocations and at depth N is two arbitrary
@@ -1376,8 +1377,6 @@ fmli_kernel(
 // and fml_j[tri_off_H[H]+y+ij0] unit-stride across the tile.
 // One cell of this kernel, shared through a header (see the header).
 #include "md_cell.inc"
-extern "C" int rnafold_md_tile_cb(void);
-extern "C" int rnafold_md_tile_rb(void);
 
 
 template <int TILE>
@@ -2078,7 +2077,8 @@ md_tail_refuse(const int nfiles, const int i, const int* i_H)
 }
 
 /* Stage 3a.1: RNA_MD_RING_DEPTH=N, the depth of the dml and cc rings (energy_min's is
- * N-1). Default 2, today's swap. A diagnostic until stage 3b sets it from RB. */
+ * N-1). Default 2, today's swap. A diagnostic: it was to be sized from the md tile
+ * path's RB, deleted in cleanup D4. */
 extern "C" int
 rnafold_md_ring_depth(void)
 {
@@ -2090,9 +2090,6 @@ rnafold_md_ring_depth(void)
     v = (e && e[0]) ? atoi(e) : 2;
     if (v < 2)           v = 2;
     if (v > MD_RING_MAX) v = MD_RING_MAX;
-    /* stage 3b: column-block-major order with RB rows per block-row reads row i+1's
-     * dml and cc and row i's energy_min from RB+1 distinct rows -- the ring must hold them */
-    if (rnafold_md_tile_cb() && v < rnafold_md_tile_rb() + 1) v = rnafold_md_tile_rb() + 1;
     if (e && e[0])
       fprintf(stderr, "%-24s RNA_MD_RING_DEPTH=%d: the dml and cc rings hold %d rows and "
                       "energy_min's %d (the row path; byte-identical by construction)\n",
@@ -2132,27 +2129,6 @@ md_ring_depth_effective(void)
     return 2;
   }
   return want;
-}
-
-/* Stage 3b: select the rotating rows BY ROW rather than by advancing. In column-block-major
- * order the rows of a block-row interleave across column blocks, so "the next slot" is
- * meaningless; what each step needs is fixed by its row: row i's fM2 and fML (written),
- * row i+1's fM2 (new_c reads it at j-1). Slot = row mod depth, so the RB rows of a
- * block-row and the row above them occupy RB+1 distinct slots when depth >= RB+1, and a
- * slot's previous occupant (row i+depth) belongs to a block-row that is finished. Its
- * stale cells are all overwritten before they are read, by the argument
- * md_snapshot_dml() makes for depth 2 (row i's range contains every lower row's). */
-extern "C" void
-rnafold_md_ring_select(const int i)
-{
-  if (g_dml_depth < rnafold_md_tile_rb() + 1) {
-    fprintf(stderr, "%-24s md ring depth %d < RB+1 = %d: two rows of a block-row would "
-                    "share a slot\n", __FILE__, g_dml_depth, rnafold_md_tile_rb() + 1);
-    exit(EXIT_FAILURE);
-  }
-  d_dml        = g_dml_ring[i % g_dml_depth];
-  d_dml1       = g_dml_ring[(i + 1) % g_dml_depth];
-  d_energy_min = g_emin_ring[i % g_emin_depth];
 }
 
 /* Is row i's fml_prev already written? fml_prev_i() (hp_mb_loop.cu) asks, and

@@ -60,63 +60,11 @@
  }
  rnafold_rowtab_upload_all();
 
- /* BLOCKED MD STAGES 3a'/3b (docs/archive/PORT_MD_BLOCKING_DRIVER.md 2, 3.2): the sweep as a sequence
-  * of STEPS, each one (row i, column block from tile_jlo).
-  *
-  *   no tiles (the default)   one step per row, rows descending, the whole row: exactly
-  *                            the old `for (i = sweep_iters; i >= 1; i--)`.
-  *   RNA_MD_TILE_CB=N, RB=1   (3a') each row as N-column blocks, left to right.
-  *   RNA_MD_TILE_RB=RB > 1    (3b) block-rows of RB rows; for each column block, left to
-  *                            right, the block-row's rows top down -- COLUMN-BLOCK MAJOR.
-  *
-  * A row's first step does its per-row head (stats, the launch probe, noLP's cc refill)
-  * and its last step its per-row tail. The rotating rows are SELECTED by row at every
-  * step (rnafold_md_ring_select / rnafold_cc_ring_select) rather than advanced, since
-  * rows interleave. RNA_MD_TILE_REVERSE runs the column blocks right to left: 3b's
-  * negative control, which must give wrong answers. */
- const int tile_cb  = rnafold_md_tile_cb();
- const int tile_rb  = tile_cb ? rnafold_md_tile_rb() : 1;
- const int tile_rev = tile_cb ? rnafold_md_tile_reverse() : 0;
- const int tile_fuse = tile_cb ? rnafold_md_tile_fuse() : 0;   /* 3e-fuse: c chain + fML scan, one launch */
- long           n_st   = 0;
- int           *st_i   = NULL, *st_jlo = NULL;
- unsigned char *st_fl  = NULL;                 /* bit 0: row's first step; bit 1: its last */
- if(sweep_iters >= 1) {
-   if(!tile_cb) {
-     n_st = sweep_iters;
-   } else {
-     const long cap = (long)sweep_iters * (long)(length / tile_cb + 2);
-     st_i   = (int *)malloc(sizeof(int) * (size_t)cap);
-     st_jlo = (int *)malloc(sizeof(int) * (size_t)cap);
-     st_fl  = (unsigned char *)calloc((size_t)cap, 1);
-     unsigned char *seen = (unsigned char *)calloc((size_t)sweep_iters + 2, 1);
-     if(!st_i || !st_jlo || !st_fl || !seen) {
-       fprintf(stderr, "%-24s tile steps: allocation of %ld steps failed\n", __FILE__, cap);
-       exit(EXIT_FAILURE);
-     }
-     for(int top = sweep_iters; top >= 1; top -= tile_rb) {
-       const int bot = (top - tile_rb + 1 > 1) ? top - tile_rb + 1 : 1;
-       const int j0  = bot + turn + 1;           /* the block-row's leftmost column */
-       const int nJ  = (length >= j0) ? (length - j0) / tile_cb + 1 : 0;
-       for(int q = 0; q < nJ; q++) {
-         const int jlo = j0 + (tile_rev ? (nJ - 1 - q) : q) * tile_cb;
-         for(int r = top; r >= bot; r--) {
-           if(jlo + tile_cb - 1 < r + turn + 1) continue;   /* wholly left of row r */
-           st_i[n_st] = r; st_jlo[n_st] = jlo; n_st++;
-         }
-       }
-     }
-     for(long s = 0; s < n_st; s++)  if(!(seen[st_i[s]] & 1)) { seen[st_i[s]] |= 1; st_fl[s] |= 1; }
-     for(long s = n_st - 1; s >= 0; s--) if(!(seen[st_i[s]] & 2)) { seen[st_i[s]] |= 2; st_fl[s] |= 2; }
-     free(seen);
-   }
- }
-
- for (long st = 0; st < n_st; st++) {
-    const int tile_jlo = tile_cb ? st_jlo[st] : 0;
-    const int st_first = tile_cb ? (st_fl[st] & 1) : 1;
-    const int st_last  = tile_cb ? ((st_fl[st] >> 1) & 1) : 1;
-    i = tile_cb ? st_i[st] : sweep_iters - (int)st;   /* i,j in [1..length] */
+ /* Cleanup D4 (A100 N5a, 2026-10-28): the md tile path (RNA_MD_TILE_*) and row fusion
+  * (RNA_ROW_FUSE) did not pay and are deleted. To revive them: the last tree that has them is
+  * 76882ea1 (tags pre-cleanup 6123cebe and post-cleanup c4226271 hold them too); the commit
+  * that added this note is the first without them. */
+ for (i = sweep_iters; i >= 1; i--) {   /* i,j in [1..length] */
 
     for(int H=0;H<nfiles;H++) i_H[H] = i;
 
@@ -146,7 +94,6 @@
     const size_t* size_off_H = rnafold_rowtab_size_host(i);
     const size_t* side_off_H = rnafold_rowtab_side_host(i);
 
-    if(st_first) {   /* per ROW, once, whatever the step order */
     cf_iters++;
     cf_cells += (long long)size_off_H[nfiles];
     if((long long)size_off_H[nfiles] > cf_peak_cells) cf_peak_cells = (long long)size_off_H[nfiles];
@@ -155,37 +102,6 @@
       for(int H=0;H<nfiles;H++) if(IS_ACTIVE(H)) active++;
       cf_rows += active;
       if(active > cf_peak_rows) cf_peak_rows = active;
-    }
-    }
-
-    /* BLOCKED MD STAGES 3a'/3b (see the step sequence above): this step's column block.
-     * The rotating rows are selected for row i first -- rows interleave in 3b, so they
-     * cannot be advanced -- then the block gets tables of the row's layout with every
-     * record's width clipped to [jlo, jhi] and the column shift in slot nfiles+1, and
-     * rnafold_tile_begin points row i's lookups at them, so the phases below run
-     * unchanged. Without tiles none of this runs: today's path. */
-    if(tile_cb) {
-      rnafold_md_ring_select(i);
-      if(noLP) rnafold_cc_ring_select(i, st_first);
-      const int jhi = tile_jlo + tile_cb - 1;
-      size_t w_so[nfiles], w_sd[nfiles];
-      for(int H=0; H<nfiles; H++) {
-        const int L   = (int)VC[H]->length;
-        const int top = (L < jhi) ? L : jhi;
-        const int lso = (tile_jlo > i + turn + 1)       ? tile_jlo : i + turn + 1;
-        const int lsd = (tile_jlo > i + 2*turn + 3)     ? tile_jlo : i + 2*turn + 3;
-        /* the row tables' own rule: a record with no row here has no width */
-        const int act = (i_H[H] >= 1) && (L - i_H[H] - turn > 0);
-        w_so[H] = (act && top >= lso) ? (size_t)(top - lso + 1) : 0;
-        w_sd[H] = (act && top >= lsd) ? (size_t)(top - lsd + 1) : 0;
-      }
-      compute_flatten_offsets(nfiles, w_so, rnafold_tile_size_host());
-      compute_flatten_offsets(nfiles, w_sd, rnafold_tile_side_host());
-      rnafold_tile_size_host()[nfiles+1] = (size_t)((tile_jlo > i + turn + 1)   ? tile_jlo - (i + turn + 1)   : 0);
-      rnafold_tile_side_host()[nfiles+1] = (size_t)((tile_jlo > i + 2*turn + 3) ? tile_jlo - (i + 2*turn + 3) : 0);
-      rnafold_tile_begin(i);
-      size_off_H = rnafold_rowtab_size_host(i);   // now the tile's, by the override
-      side_off_H = rnafold_rowtab_side_host(i);
     }
 
     {
@@ -208,39 +124,7 @@
     //computed fresh on GPU each i rather than precomputed as a full
     //nfiles*ijsize array (see fill_arrays.c) -- same row-buffer pattern as
     //energy_min/int_loop_i above.
-    //
-    // RNA_ROW_FUSE (hp_mb_loop.cu): these three phases -- hp_mb_3p, new_c and
-    // load_my_c -- chain within ONE cell, so one kernel can run all three. The
-    // launcher returns 0 when it cannot (noLP, RNA_STREAM_OVERLAP) and the three
-    // separate phases below run instead. Charged to the hp_mb timer, which is the
-    // largest of the three, so the phase split stays readable rather than
-    // pretending the work moved somewhere new.
-    // 3e-fuse (hp_mb_loop.cu, tile_front_kernel): on the tile path the step's hp_mb_3p,
-    // stack row, new_c, c store AND fML scan are one launch, one block per record. The
-    // -g row expansion the scan reads goes first. row_fused then skips the separate
-    // phases below exactly as RNA_ROW_FUSE does, and the same hp_mb timer is charged.
-    int tile_fused = 0;
-    if(tile_fuse) {
-      const double t0 = now_seconds();
-      rnafold_gq_fill_row(nfiles, turn,
-                          rnafold_i_H_device(i), rnafold_row_off_device(),
-                          rnafold_size_off_device(i),
-                          size_off_H[nfiles]);
-      tile_fused = tile_front_i(nfiles, i, turn, length, noGUclosure, noLP, size_off_H);
-      rnafold_phase_sync();
-      phase_hp_mb_s += now_seconds() - t0;
-    }
-    int row_fused = tile_fused;
-    if(!tile_fused) {
-      const double t0 = now_seconds();
-      row_fused = row_cells_i(nfiles,VC,i,turn,length,noGUclosure,noLP,size_off_H,i_H);
-      if(row_fused) {
-        rnafold_phase_sync();
-        phase_hp_mb_s += now_seconds() - t0;
-      }
-    }
-
-    if(!row_fused) {
+    {
       const double t0 = now_seconds();
       hp_mb_3p_i(nfiles,VC,i,turn,length,energy_hp_row,energy_mb_row,energy_3p00_row,gate_row,size_off_H,i_H);
       rnafold_phase_sync();   // RNA_PHASE_SYNC: charge this phase its OWN GPU time
@@ -343,12 +227,11 @@
     // (so RNA_ROW_VERIFY has something to compare) and load_my_c (which uploads
     // the host's new_C over d_new_e, so the readback must precede it and the
     // sweep still consumes the host's values either way).
-    if(!row_fused)
     new_c_i(nfiles, i, turn, noGUclosure, noLP,
             rnafold_gpu_sweep() ? NULL : new_C,  // no host result to verify against in device mode
             row_off_H, size_off_H, i_H);
 
-    if(!row_fused) {
+    {
       const double t0 = now_seconds();
       load_my_c(nfiles,i,turn,length,new_C,size_off_H,i_H); //keep my_c on GPU instep with my_c
       rnafold_phase_sync();   // RNA_PHASE_SYNC: charge this phase its OWN GPU time
@@ -455,7 +338,6 @@
      * fml_scan_kernel indexes. MUST precede fml_scan_i(), which reads it, and
      * it uses the device offset tables hp_mb_loop.cu already owns rather than
      * re-uploading them. Returns immediately unless a c_gq was uploaded. */
-    if(!tile_fused) {   /* 3e-fuse ran both already */
     rnafold_gq_fill_row(nfiles, turn,
                         rnafold_i_H_device(i), rnafold_row_off_device(),
                         rnafold_size_off_device(i),
@@ -464,7 +346,6 @@
     fml_scan_i(nfiles, i, turn,
                rnafold_gpu_sweep() ? NULL : energy_min,  // no host result to verify against in device mode
                row_off_H, size_off_H, i_H);
-    }
 
     //load_fML + modular_decomposition_i + load_min_fML fused into one CUDA
     //graph capture/replay (no host CPU logic runs between these three calls,
@@ -478,14 +359,6 @@
       phase_modular_decomp_s += now_seconds() - t0;
     }
 
-    /* Stages 3a'/3b: this step's block is done. The row's tail runs once, after its LAST
-     * step -- in 3b that is after every column block of the whole block-row. */
-    if(tile_cb) {
-      rnafold_tile_end();
-      size_off_H = rnafold_rowtab_size_host(i);   // the row's own tables again
-      side_off_H = rnafold_rowtab_side_host(i);
-    }
-    if(!st_last) continue;
     // Was my_fml_update_host, which wrote MIN2(energy_min[..j], DMLi[..j])
     // into the fML *triangle* at stride ~j. load_min_fML_kernel had already
     // computed exactly that into d_fml_j a moment earlier on the GPU, and the
@@ -518,9 +391,6 @@
     // this loop should never have been on the host. Runs AFTER the host loop so
     // RNA_ROW_VERIFY has something to compare against; nothing reads d_fml_prev
     // yet, so the sweep's behaviour is unchanged either way.
-    /* tiles: md_close wrote fml_prev for every block already, and in 3b the "last row the
-     * tail closed" is not row i, so this must not run (it would rewrite fml_prev whole). */
-    if(!tile_cb)
     fml_prev_i(nfiles, i, turn,
                rnafold_gpu_sweep() ? NULL : fml_prev,  // no host result to verify against in device mode
                row_off_H, size_off_H, i_H);
@@ -531,7 +401,7 @@
     // Placed here, at exactly the host's rotate point, so the two representations
     // cannot drift. Nothing reads d_dml1 yet -- this is behaviour-neutral, and
     // costs one 3.3 MB device-to-device copy per row (~0.18 s over a whole run).
-    if(!tile_cb) md_snapshot_dml();   /* tiles: the rings are selected by row, not advanced */
+    md_snapshot_dml();
 
     {
       int *FF; /* rotate the auxilliary arrays */
@@ -543,11 +413,10 @@
     // mfe/mfe.c:4460). Placed AFTER the DMLi rotate for the same reason
     // md_snapshot_dml() sits where it does: the two representations of "the
     // previous row" must be published at one point, or they drift.
-    if(noLP && !tile_cb)   /* tiles: cc is selected by row (rnafold_cc_ring_select) */
+    if(noLP)
       nolp_rotate_cc();
 
-  } /* end of the step loop (one step per row without tiles: the old i-loop) */
- free(st_i); free(st_jlo); free(st_fl);
+  } /* end of the row loop */
 
  // The sweep is over; drain and release the row tables.
  rnafold_c_ring_end(nfiles);   // RNA_C_RING: rows still only in the ring, before the tables go

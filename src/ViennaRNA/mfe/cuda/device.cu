@@ -884,23 +884,6 @@ static size_t *g_rt_size_d = NULL, *g_rt_side_d = NULL;   /* device */
 static int    *g_rt_ih_d   = NULL;
 static int     g_rt_nfiles = 0, g_rt_iters = -1;
 
-/* ---- Blocked md stage 3a.2: COLUMN-BLOCK tables (docs/archive/PORT_MD_BLOCKING_DRIVER.md 3.2).
- *
- * While a tile of row g_tile_row is active, rnafold_rowtab_size/side(_host)(row)
- * return the TILE's tables instead of the row's: the same layout (stride nfiles+2),
- * widths clipped to the tile's columns, and the column shift in slot nfiles+1. Every
- * phase binds its table through those accessors per call and sizes its grid from the
- * host table's total, so a tile needs no change to any phase. Other rows' lookups
- * (the c ring's flushes, for one) are untouched -- the override is keyed on the row.
- *
- * The upload is a blocking cudaMemcpy: stage 3a' runs single-stream (overlap 0), so
- * the copy is ordered against every kernel that read the previous tile's table, and
- * one pair of tables is enough. Its cost is recorded, not hidden: 3a' measures the
- * unfused tile path, and 3e (fusion) is what removes the per-tile launches. */
-static size_t *g_tile_size_h = NULL, *g_tile_side_h = NULL;   /* host */
-static size_t *g_tile_size_d = NULL, *g_tile_side_d = NULL;   /* device */
-static int     g_tile_row    = -1;
-
 extern "C" size_t
 rnafold_rowtab_bytes(const int nfiles, const int iters)
 {
@@ -926,11 +909,6 @@ rnafold_rowtab_end(void)
   if (g_rt_ih_d)   cudaFree(g_rt_ih_d);
   g_rt_size_h = g_rt_side_h = NULL; g_rt_ih_h = NULL;
   g_rt_size_d = g_rt_side_d = NULL; g_rt_ih_d = NULL;
-  free(g_tile_size_h); free(g_tile_side_h);               /* stage 3a.2 */
-  if (g_tile_size_d) cudaFree(g_tile_size_d);
-  if (g_tile_side_d) cudaFree(g_tile_side_d);
-  g_tile_size_h = g_tile_side_h = NULL; g_tile_size_d = g_tile_side_d = NULL;
-  g_tile_row = -1;
   g_rt_nfiles = 0;
   g_rt_iters  = -1;
 }
@@ -967,17 +945,6 @@ rnafold_rowtab_begin(const int nfiles, const int iters)
     exit(EXIT_FAILURE);
   }
 
-  /* stage 3a.2: one slot each for the active tile, same layout as a row slot */
-  g_tile_size_h = (size_t *)calloc(RT_STRIDE(nfiles), sizeof(size_t));
-  g_tile_side_h = (size_t *)calloc(RT_STRIDE(nfiles), sizeof(size_t));
-  if ((!g_tile_size_h) || (!g_tile_side_h) ||
-      (cudaMalloc((void **)&g_tile_size_d, RT_STRIDE(nfiles) * sizeof(size_t)) != cudaSuccess) ||
-      (cudaMalloc((void **)&g_tile_side_d, RT_STRIDE(nfiles) * sizeof(size_t)) != cudaSuccess)) {
-    fprintf(stderr, "device.cu                tile tables: allocation failed\n");
-    exit(EXIT_FAILURE);
-  }
-  g_tile_row = -1;
-
   g_rt_nfiles = nfiles;
   g_rt_iters  = (int)rows - 1;
 }
@@ -992,167 +959,13 @@ rowtab_check(const int i)
   }
 }
 
-extern "C" size_t *rnafold_rowtab_size_host(const int i) { rowtab_check(i); if (i == g_tile_row) return g_tile_size_h; return g_rt_size_h + (size_t)i * RT_STRIDE(g_rt_nfiles); }
-extern "C" size_t *rnafold_rowtab_side_host(const int i) { rowtab_check(i); if (i == g_tile_row) return g_tile_side_h; return g_rt_side_h + (size_t)i * RT_STRIDE(g_rt_nfiles); }
+extern "C" size_t *rnafold_rowtab_size_host(const int i) { rowtab_check(i); return g_rt_size_h + (size_t)i * RT_STRIDE(g_rt_nfiles); }
+extern "C" size_t *rnafold_rowtab_side_host(const int i) { rowtab_check(i); return g_rt_side_h + (size_t)i * RT_STRIDE(g_rt_nfiles); }
 extern "C" int    *rnafold_rowtab_ih_host(const int i)   { rowtab_check(i); return g_rt_ih_h   + (size_t)i * g_rt_nfiles; }
 
-extern "C" const size_t *rnafold_rowtab_size(const int i) { rowtab_check(i); if (i == g_tile_row) return g_tile_size_d; return g_rt_size_d + (size_t)i * RT_STRIDE(g_rt_nfiles); }
-extern "C" const size_t *rnafold_rowtab_side(const int i) { rowtab_check(i); if (i == g_tile_row) return g_tile_side_d; return g_rt_side_d + (size_t)i * RT_STRIDE(g_rt_nfiles); }
+extern "C" const size_t *rnafold_rowtab_size(const int i) { rowtab_check(i); return g_rt_size_d + (size_t)i * RT_STRIDE(g_rt_nfiles); }
+extern "C" const size_t *rnafold_rowtab_side(const int i) { rowtab_check(i); return g_rt_side_d + (size_t)i * RT_STRIDE(g_rt_nfiles); }
 extern "C" const int    *rnafold_rowtab_ih(const int i)   { rowtab_check(i); return g_rt_ih_d   + (size_t)i * g_rt_nfiles; }
-
-/* Stage 3a.2: the active tile. The driver fills the two host tables below (widths
- * clipped to [jlo, jhi], the column shift in slot nfiles+1), then rnafold_tile_begin()
- * uploads them and points row i's lookups at them until rnafold_tile_end(). */
-extern "C" size_t *rnafold_tile_size_host(void) { return g_tile_size_h; }
-extern "C" size_t *rnafold_tile_side_host(void) { return g_tile_side_h; }
-
-extern "C" void
-rnafold_tile_begin(const int i)
-{
-  rowtab_check(i);
-  rt_check(cudaMemcpy(g_tile_size_d, g_tile_size_h, RT_STRIDE(g_rt_nfiles) * sizeof(size_t),
-                      cudaMemcpyHostToDevice), "tile upload");
-  rt_check(cudaMemcpy(g_tile_side_d, g_tile_side_h, RT_STRIDE(g_rt_nfiles) * sizeof(size_t),
-                      cudaMemcpyHostToDevice), "tile upload");
-  g_tile_row = i;
-}
-
-extern "C" void
-rnafold_tile_end(void)
-{
-  g_tile_row = -1;
-}
-
-/* ==== FLAGGED -- cleanup decision D4 (Luke, 2026-10-11): KEEP PENDING FINAL TESTS. ====
- * The md tile path (RNA_MD_TILE_CB, _RB, _REVERSE, RNA_MD_TILE_FUSE and its NEGCTL) and
- * row fusion (RNA_ROW_FUSE, row_cells_i() in hp_mb_loop.cu) are off by default, and
- * survived the 2026-10-11/12 cleanup on this flag alone: "run some final tests and if it
- * doesn't pay we'll can it". To remove or revive them against a known tree:
- *   before the cleanup   tag `pre-cleanup`  (6123cebe)
- *   after the cleanup    tag `post-cleanup` (the commit that added this note)
- * TESTING_KNOBS.md lists them as the flagged group. */
-
-/* RNA_MD_TILE_CB=N: stage 3a' -- RB = 1, each row run as N-column blocks instead of
- * whole. A DIAGNOSTIC: it must give the row path's answer byte for byte (that is the
- * proof of the column ranges and the scan's carry-in, before 3b changes the order),
- * and it is slower by the launch multiple (recorded, not a failure). 0 = off.
- *
- * It refuses -- with the reason, and the row path runs -- wherever something holds a
- * whole row across the row's phases: the c ring and RNA_ROW_BATCH flush whole rows on
- * their own schedule; stream overlap > 0 and CUDA graphs publish or capture per row;
- * RNA_ROW_FUSE owns a whole row; RNA_MD_TAIL=0 runs the old seven-step chain. */
-extern "C" int rnafold_gpu_sweep(void);
-
-static int
-env_is(const char *name, const char *want)
-{
-  const char *e = getenv(name);
-
-  return (e != NULL) && (strcmp(e, want) == 0);
-}
-
-extern "C" int
-rnafold_md_tile_cb(void)
-{
-  static int v = -1;
-
-  if (v < 0) {
-    const char *e   = getenv("RNA_MD_TILE_CB");
-    const char *why = NULL;
-
-    v = (e && e[0]) ? atoi(e) : 0;
-    if (v < 0) v = 0;
-    if (v == 0) return 0;
-
-    if (rnafold_stream_overlap() != 0)         why = "set RNA_STREAM_OVERLAP=0 (overlap publishes per row)";
-    else if (!env_is("RNA_CUDA_GRAPH", "0"))   why = "set RNA_CUDA_GRAPH=0 (the graph captures a whole row)";
-    else if (!env_is("RNA_C_RING", "0"))       why = "set RNA_C_RING=0 (the ring flushes whole rows)";
-    else if (!env_is("RNA_ROW_BATCH", "0"))    why = "set RNA_ROW_BATCH=0 (the stage flushes whole rows)";
-    else if (env_is("RNA_MD_TAIL", "0"))       why = "RNA_MD_TAIL=0 runs the old seven-step md chain";
-    else if (getenv("RNA_ROW_FUSE") && getenv("RNA_ROW_FUSE")[0] && !env_is("RNA_ROW_FUSE", "0"))
-                                               why = "RNA_ROW_FUSE owns a whole row";
-    else if (!rnafold_gpu_sweep())             why = "off the GPU-resident sweep the host owns the row";
-
-    if (why) {
-      fprintf(stderr, "device.cu                RNA_MD_TILE_CB=%d REFUSED: %s -- whole rows\n",
-              v, why);
-      v = 0;
-    } else {
-      fprintf(stderr, "device.cu                RNA_MD_TILE_CB=%d ACTIVE: every row runs as "
-                      "%d-column blocks (blocked md stage 3a'; RB = 1)\n", v, v);
-    }
-  }
-  return v;
-}
-
-/* RNA_MD_TILE_RB=RB: stage 3b -- RB rows per block-row, visited COLUMN-BLOCK MAJOR: for
- * each column block, left to right, the block-row's rows top down. md still runs over its
- * whole k range here (no bulk yet), so this is the stage that tests the ORDER: every
- * operand must already exist when its step runs (docs/archive/PORT_MD_BLOCKING_DRIVER.md 2, the
- * read-by-read table). The row buffers that carry across steps are selected by row from
- * rings of RB+1 (3a.1). Needs RNA_MD_TILE_CB. Default 1 (= 3a'). Capped so the rings
- * fit MD_RING_MAX (130). */
-extern "C" int
-rnafold_md_tile_rb(void)
-{
-  static int v = -1;
-
-  if (v < 0) {
-    const char *e = getenv("RNA_MD_TILE_RB");
-
-    v = (e && e[0]) ? atoi(e) : 1;
-    if (v < 1)   v = 1;
-    if (v > 128) v = 128;
-    if (rnafold_md_tile_cb() == 0) v = 1;
-    else if (e && e[0])
-      fprintf(stderr, "device.cu                RNA_MD_TILE_RB=%d: %d rows per block-row, "
-                      "column-block major (blocked md stage 3b)\n", v, v);
-  }
-  return v;
-}
-
-/* RNA_MD_TILE_REVERSE=1: stage 3b's NEGATIVE CONTROL -- the column blocks of each
- * block-row run RIGHT TO LEFT. The order argument says that reads data that does not
- * exist yet (the fML scan's carry, new_c's j-1, md's B operand in the rows above), so
- * the answer MUST change; if it does not, the order bar cannot see an order error. */
-extern "C" int
-rnafold_md_tile_reverse(void)
-{
-  static int v = -1;
-
-  if (v < 0) {
-    const char *e = getenv("RNA_MD_TILE_REVERSE");
-
-    v = (e && e[0] && e[0] != '0' && rnafold_md_tile_cb()) ? 1 : 0;
-    if (v)
-      fprintf(stderr, "device.cu                RNA_MD_TILE_REVERSE=1: column blocks run right "
-                      "to left -- a NEGATIVE CONTROL, wrong answers are EXPECTED\n");
-  }
-  return v;
-}
-
-/* RNA_MD_TILE_FUSE: stage 3e-fuse -- on the tile path, a step's c chain and fML scan
- * (hp_mb_3p, noLP's stack row, new_c, the c store, the scan) run as ONE launch, one
- * block per record (hp_mb_loop.cu, tile_front_kernel). The A100 run priced those
- * kernels at a tile's width as latency-bound launches (docs/archive/PORT_MD_BLOCKING_DRIVER.md 10).
- * ON by default whenever tiles are; RNA_MD_TILE_FUSE=0 runs them separately, which
- * is the comparison arm. Off the tile path it does nothing. */
-extern "C" int
-rnafold_md_tile_fuse(void)
-{
-  static int v = -1;
-
-  if (v < 0) {
-    const char *e = getenv("RNA_MD_TILE_FUSE");
-
-    v = (rnafold_md_tile_cb() && !(e && e[0] == '0')) ? 1 : 0;
-    if (rnafold_md_tile_cb())
-      fprintf(stderr, "device.cu                RNA_MD_TILE_FUSE=%d: %s\n", v,
-              v ? "a step's c chain + fML scan are ONE launch, one block per record"
-                : "the step's c chain and fML scan run as separate kernels");
-  }
-  return v;
-}
 
 static void
 rowtab_copy(const size_t lo_o, const size_t n_o, const size_t lo_i, const size_t n_i)
@@ -1544,6 +1357,7 @@ static const char *const g_retired_what[] = {
   "slot / continuous flow (cleanup C4)",
   "the old int_loop block kernels and fML/c-store experiments (cleanup C5)",
   "a dense-md variant; the dense md is one width now (cleanup C6)",
+  "the md tile path and row fusion, both slower on the A100 (cleanup D4, 2026-10-28; last tree 76882ea1)",
 };
 
 static const struct {
@@ -1596,6 +1410,13 @@ static const struct {
   { "RNA_MD_PRUNE", 6 },
   { "RNA_MD_PRUNE_STATS", 6 },
   { "RNA_MD_PRUNE_UNSAFE", 6 },
+  { "RNA_MD_TILE_CB", 7 },
+  { "RNA_MD_TILE_RB", 7 },
+  { "RNA_MD_TILE_REVERSE", 7 },
+  { "RNA_MD_TILE_FUSE", 7 },
+  { "RNA_MD_TILE_FUSE_NEGCTL", 7 },
+  { "RNA_ROW_FUSE", 7 },
+  { "RNA_ROW_FUSE_BLOCK_SIZE", 7 },
 };
 
 extern "C" void
