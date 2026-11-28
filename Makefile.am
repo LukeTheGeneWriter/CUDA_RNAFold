@@ -25,12 +25,15 @@ pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = RNAlib2.pc
 
 EXTRA_DIST =  packaging/debian \
+              packaging/json \
               packaging/make_windows_installer.sh \
               license.txt \
               README.md \
               CHANGELOG.md \
               MANIFEST.in \
-              silent_rules.mk
+              silent_rules.mk \
+              .all-contributorsrc \
+              pixi.toml
 
 
 ############################################
@@ -49,8 +52,8 @@ distdir: $(BUILT_SOURCES)
   (cd src/ViennaRNA && $(MAKE) $(AM_MAKEFLAGS) && \
   cd ../../man && $(MAKE) $(AM_MAKEFLAGS) && \
   cd ../doc/doxygen && $(MAKE) $(AM_MAKEFLAGS) && \
-  cd ../source/man && $(MAKE) $(AM_MAKEFLAGS) && \
-  cd ../../../interfaces/Python && $(MAKE) $(AM_MAKEFLAGS) && \
+  cd ../source/usage/man && $(MAKE) $(AM_MAKEFLAGS) && \
+  cd ../../../../interfaces/Python && $(MAKE) $(AM_MAKEFLAGS) && \
   cd ../../doc && $(MAKE) $(AM_MAKEFLAGS) && \
   cd ../interfaces/Python && $(MAKE) $(AM_MAKEFLAGS) clean && \
   cd ../../src/ViennaRNA && $(MAKE) $(AM_MAKEFLAGS) clean))

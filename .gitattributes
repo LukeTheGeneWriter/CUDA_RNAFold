@@ -26,3 +26,5 @@ tools/coverage/*.sh         text eol=lf
 # The bars compare fold output BYTE FOR BYTE against these; a CRLF checkout would make
 # every comparison fail (or, for a harness that skips what it cannot read, pass on nothing).
 tests/fixtures/**           -text
+# SCM syntax highlighting & preventing 3-way merges
+pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff

@@ -54,6 +54,7 @@ typedef struct {
   int j;
   float p;
   int type;
+  unsigned int size;
 } vrna_ep_t;
 
 %extend vrna_ep_t {
@@ -61,17 +62,10 @@ typedef struct {
     vrna_ep_t(unsigned int  i,
               unsigned int  j,
               float         p     = 1.,
-              int           type  = VRNA_PLIST_TYPE_BASEPAIR)
+              int           type  = VRNA_PLIST_TYPE_BASEPAIR,
+              unsigned int  size  = 1)
     {
-      vrna_ep_t *pair;
-
-      pair        = (vrna_ep_t *)vrna_alloc(sizeof(vrna_ep_t));
-      pair->i     = (int)i;
-      pair->j     = (int)j;
-      pair->p     = p;
-      pair->type  = type;
-
-      return pair;
+      return new vrna_ep_t { (int)i, (int)j, (float)p, (int)type, (unsigned int)size };
     }
 
 #ifdef SWIGPYTHON
@@ -83,6 +77,7 @@ typedef struct {
       out << ", j: " << $self->j;
       out << ", p: " << $self->p;
       out << ", t: " << $self->type;
+      out << ", s: " << $self->size;
       out << " }";
 
       return std::string(out.str());
@@ -98,6 +93,10 @@ def __repr__(self):
 #endif
 }
 
+#ifdef SWIGPYTHON
+%feature("autodoc") vrna_ep_t::vrna_ep_t;
+%feature("kwargs") vrna_ep_t::vrna_ep_t;
+#endif
 
 /************************************/
 /*  Dot-Bracket wrappers            */
@@ -108,6 +107,7 @@ def __repr__(self):
 %rename (pack_structure) my_pack_structure;
 %rename (unpack_structure) my_unpack_structure;
 %rename (db_to_element_string) vrna_db_to_element_string;
+%rename (db_compat_remove)  my_db_compat_remove;
 
 %newobject my_unpack_structure;
 %newobject my_pack_structure;
@@ -115,6 +115,9 @@ def __repr__(self):
 %newobject vrna_db_unpack;
 %newobject vrna_db_pack;
 %newobject vrna_db_to_element_string;
+%newobject  my_db_compat_remove;
+
+%apply  unsigned int *OUTPUT { unsigned int *removed_bp };
 
 %{
 #include <vector>
@@ -211,6 +214,26 @@ def __repr__(self):
     free(c_str);
     return SHAPE;
   }
+
+  std::string
+  my_db_compat_remove(std::string   structure,
+                      std::string   structure_reference,
+                      unsigned int  *removed_bp)
+  {
+    char        *c_result;
+    std::string result;
+
+    c_result = vrna_db_compat_remove(structure.c_str(),
+                                     structure_reference.c_str(),
+                                     removed_bp);
+
+    if (c_result)
+      result = std::string(c_result);
+
+    free(c_result);
+
+    return result;
+  }
 %}
 
 
@@ -223,6 +246,8 @@ def __repr__(self):
 %feature("kwargs") my_unpack_structure;
 %feature("autodoc") abstract_shapes;
 %feature("kwargs") abstract_shapes;
+%feature("autodoc") my_db_compat_remove;
+%feature("kwargs") my_db_compat_remove;
 #endif
 
 char        *my_pack_structure(const char *s);
@@ -235,7 +260,9 @@ std::string db_from_WUSS(std::string wuss);
 std::string abstract_shapes(std::string structure, unsigned int  level = 5);
 std::string abstract_shapes(std::vector<int> pt, unsigned int  level = 5);
 std::string abstract_shapes(var_array<short> const &pt, unsigned int  level = 5);
+std::string my_db_compat_remove(std::string structure, std::string structure_reference, unsigned int *removed_bp);
 
+%clear  unsigned int removed_bp;
 
 /************************************/
 /*  Pairtable wrappers              */
@@ -244,6 +271,7 @@ std::string abstract_shapes(var_array<short> const &pt, unsigned int  level = 5)
 %rename (ptable_from_string) my_ptable_from_string;
 %rename (ptable_pk) my_ptable_pk;
 %rename (pt_pk_remove)  my_pt_pk_remove;
+%rename (ptable_compat_remove)  my_ptable_compat_remove;
 
 %{
 #include <vector>
@@ -334,6 +362,13 @@ std::string abstract_shapes(var_array<short> const &pt, unsigned int  level = 5)
                          VAR_ARRAY_LINEAR | VAR_ARRAY_ONE_BASED | VAR_ARRAY_OWNED);
   }
 
+  unsigned int
+  my_ptable_compat_remove(var_array<short> &pt,
+                          var_array<short> const &pt_ref)
+  {
+    return vrna_ptable_compat_remove(pt.data,
+                                     pt_ref.data);
+  }
 %}
 
 #ifdef SWIGPYTHON
@@ -343,6 +378,8 @@ std::string abstract_shapes(var_array<short> const &pt, unsigned int  level = 5)
 %feature("kwargs") my_ptable_pk;
 %feature("autodoc") my_pt_pk_remove;
 %feature("kwargs") my_pt_pk_remove;
+%feature("autodoc") my_ptable_compat_remove;
+%feature("kwargs") my_ptable_compat_remove;
 #endif
 
 #ifdef SWIGPYTHON
@@ -354,6 +391,9 @@ std::vector<int> my_ptable(std::string str, unsigned int options = VRNA_BRACKETS
 std::vector<int> my_ptable_pk(std::string str);
 std::vector<int> my_pt_pk_remove(std::vector<int> pt, unsigned int options = 0);
 var_array<short> *my_pt_pk_remove(var_array<short> const &pt, unsigned int options = 0);
+unsigned int
+my_ptable_compat_remove(var_array<short> &pt,
+                        var_array<short> const &pt_ref);
 
 %ignore vrna_pt_pk_remove;
 
@@ -376,10 +416,11 @@ var_array<short> *my_pt_pk_remove(var_array<short> const &pt, unsigned int optio
     if (plist) {
       for (ptr = plist; ptr->i && ptr->j; ptr++) {
         vrna_ep_t pl;
-        pl.i = ptr->i;
-        pl.j = ptr->j;
-        pl.p = ptr->p;
+        pl.i    = ptr->i;
+        pl.j    = ptr->j;
+        pl.p    = ptr->p;
         pl.type = ptr->type;
+        pl.size = ptr->size;
         ep_v.push_back(pl);
       }
 
@@ -397,6 +438,7 @@ var_array<short> *my_pt_pk_remove(var_array<short> const &pt, unsigned int optio
     last_elem.i     = last_elem.j = 0;
     last_elem.p     = 0;
     last_elem.type  = 0;
+    last_elem.size  = 0;
 
     pairs.push_back(last_elem);
 
@@ -458,6 +500,7 @@ std::string db_pk_remove(std::string structure, unsigned int options = VRNA_BRAC
       pl.j = ptr->j;
       pl.p = ptr->p;
       pl.type = ptr->type;
+      pl.size = ptr->size;
       ep_v.push_back(pl);
     }
 
@@ -1003,6 +1046,8 @@ my_gq_parse(std::string               structure,
 %constant int PLIST_TYPE_UD_MOTIF = VRNA_PLIST_TYPE_UD_MOTIF;
 %constant int PLIST_TYPE_STACK    = VRNA_PLIST_TYPE_STACK;
 %constant int PLIST_TYPE_UNPAIRED = VRNA_PLIST_TYPE_UNPAIRED;
+%constant int PLIST_TYPE_TRIPLE   = VRNA_PLIST_TYPE_TRIPLE;
+%constant int PLIST_TYPE_HELIX    = VRNA_PLIST_TYPE_HELIX;
 
 %constant unsigned int STRUCTURE_TREE_HIT            = VRNA_STRUCTURE_TREE_HIT;
 %constant unsigned int STRUCTURE_TREE_SHAPIRO_SHORT  = VRNA_STRUCTURE_TREE_SHAPIRO_SHORT;

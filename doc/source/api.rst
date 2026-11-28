@@ -1,38 +1,98 @@
-=======================
-Concepts and Algorithms
-=======================
+.. _api-reference:
 
-Our library is grouped into several modules, each addressing different
-aspects of RNA secondary structure related problems. This is an overview
-of the concepts and algorithms for which implementations can be found
-in this library.
+********************
+RNAlib API Reference
+********************
 
-Almost all of them rely on the physics based Nearest Neighbor Model
-for RNA secondary structure prediction.
+Structure Prediction Algorithms
+===============================
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Fundamental Algorithms:
+
+    api/mfe
+    api/partfunc
+    api/subopt
+    api/eval
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Advanced Algorithms:
+
+    api/rip
+    api/inverse
+    api/class_fold
+    api/landscape
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Tweaking the Predictions:
+
+    api/probing_data
+    api/modified_bases
+    api/ligands
+    api/paired_modules
+    api/grammar
+
+
+Utilities
+=========
 
 .. toctree::
    :maxdepth: 1
-   :caption: Modules:
+   :caption: Basic Utilities:
 
-   eval
-   grammar
-   landscape
-   mfe
-   pf_fold
-   subopt_and_representatives
-   cofold
-   class_fold
-   inverse
-   probing_data
-   ligand_binding
-   paired_modules
-   modified_bases
-   utils
+   api/utils/basic
+   api/utils/data_structures
+   api/utils/io
+   api/utils/messages
+   api/utils/logs
 
 .. toctree::
    :maxdepth: 1
-   :caption: General Remarks:
+   :caption: RNA Sequences and Structures:
 
-   vrna_3.0
-   callbacks
-   deprecated
+   api/utils/alphabet
+   api/utils/strings
+   api/utils/msa
+   api/utils/structures
+
+.. toctree::
+   :maxdepth: 1
+   :caption: General Purpose:
+
+   api/utils/math
+   api/utils/data
+   api/utils/search
+   api/utils/combinatorics
+   api/utils/units
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Plotting:
+
+   api/utils/plots
+
+
+SWIG Wrappers
+=============
+
+.. toctree::
+    :maxdepth: 1
+    :caption: SWIG Wrappers:
+
+    api/swig_wrapper
+    api/python
+
+Other
+=====
+
+.. toctree::
+    :maxdepth: 1
+    :caption: Other:
+
+    api/callbacks
+    api/deprecated
+
+

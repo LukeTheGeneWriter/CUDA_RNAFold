@@ -1,6 +1,6 @@
 AM_CPPFLAGS = -I$(top_srcdir)/src
 
-SUBDIRS = @PERL_INTERFACE@ @PYTHON_INTERFACE@ @PYTHON2_INTERFACE@
+SUBDIRS = @PERL_INTERFACE@ @PYTHON_INTERFACE@
 
 SOURCES = \
     RNA.i \
@@ -41,6 +41,7 @@ SOURCES = \
     neighbor.i \
     params.i \
     part_func.i \
+    probabilities.i \
     pf_window.i \
     plotting.i \
     sequence.i \
@@ -61,12 +62,14 @@ DOXYGEN_DOCUMENTATION = \
     boltzmann_sampling.dox \
     commands.dox \
     combinatorics.dox \
+    concentrations.dox \
     constraints_hard.dox \
     constraints_ligand.dox \
     constraints_soft.dox \
     probing.dox \
     probing_SHAPE.dox \
     eval.dox \
+    file_formats.dox \
     paths.dox \
     fold_compound.dox \
     grammar.dox \
@@ -78,6 +81,7 @@ DOXYGEN_DOCUMENTATION = \
     part_func.dox \
     plotting.dox \
     sequence.dox \
+    structure_utils.dox \
     subopt.dox \
     utils.dox \
     walk.dox
@@ -120,6 +124,7 @@ EXTRA_DIST = \
     neighbor.i \
     params.i \
     part_func.i \
+    probabilities.i \
     paths.i \
     pf_window.i \
     plotting.i \

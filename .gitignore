@@ -68,3 +68,7 @@ nvcc_paths.txt
 
 # tools/setup_ubuntu.sh
 /setup-logs/
+# pixi environments
+.pixi
+.pixi/*
+!.pixi/config.toml

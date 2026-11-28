@@ -51,6 +51,9 @@ struct options {
   double          benchmark_fp;
   double          benchmark_tn;
   double          benchmark_fn;
+  double          benchmark_ign_pred;
+  double          benchmark_ign_ref;
+  double          benchmark_fuzzy;
 
   int             jobs;
   int             tofile;

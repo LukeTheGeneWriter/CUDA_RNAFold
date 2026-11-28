@@ -204,6 +204,8 @@ generate it from source!
       parfile_name=`AS_ECHO("$parfile") | sed 's/misc\///g'`
       # remove the trailing .hex
       parfile_name=`AS_ECHO("$parfile_name") | sed 's/.hex//g'`
+      # remove the trailing _parameters (for rna_mod_*_paramters)
+      parfile_name=`AS_ECHO("$parfile_name") | sed 's/_parameters$//g'`
 
       # create a C variable defintion for the template
       # note [[]] will turn into [] after M4 processed everythin
@@ -358,7 +360,7 @@ static const char probing_data_$datafile_name[[]] = {
 
 AC_DEFUN([RNA_CHECK_DLIB], [
   AX_CXX_COMPILE_STDCXX(17, noext, mandatory)
-  DLIB_VERSION=20.0
+  DLIB_VERSION=20.0.1
   DLIB_DIR="dlib-${DLIB_VERSION}"
   DLIB_PATH="${srcdir}/src/${DLIB_DIR}"
   DLIB_SRC_FILE="${DLIB_PATH}/dlib/all/source.cpp"

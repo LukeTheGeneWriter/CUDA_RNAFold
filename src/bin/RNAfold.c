@@ -57,10 +57,11 @@
 #include "ViennaRNA/structures/mea.h"
 #include "ViennaRNA/structures/pairtable.h"
 #include "ViennaRNA/structures/benchmark.h"
-#include "ViennaRNA/sequences/alphabet.c"
+#include "ViennaRNA/sequences/alphabet.h"
 #include "ViennaRNA/params/basic.h"
 #include "ViennaRNA/constraints/basic.h"
 #include "ViennaRNA/probing/SHAPE.h"
+#include "ViennaRNA/constraints/soft_iip.h"
 #include "ViennaRNA/constraints/ligand.h"
 #include "ViennaRNA/constraints/soft_special.h"
 #include "ViennaRNA/structured_domains.h"
@@ -69,6 +70,7 @@
 #include "ViennaRNA/io/commands.h"
 #include "ViennaRNA/probabilities/basepairs.h"
 #include "ViennaRNA/probabilities/structures.h"
+#include "ViennaRNA/probabilities/helices.h"
 #include "ViennaRNA/sampling/basic.h"
 #include "ViennaRNA/datastructures/char_stream.h"
 #include "ViennaRNA/datastructures/stream_output.h"
@@ -415,6 +417,9 @@ init_default_options(struct options *opt)
   opt->benchmark_fp       = 0.;
   opt->benchmark_tn       = 0.;
   opt->benchmark_fn       = 0.;
+  opt->benchmark_ign_pred = 0.;
+  opt->benchmark_ign_ref  = 0.;
+  opt->benchmark_fuzzy    = 0;
 
   opt->jobs               = 1;
   opt->tofile             = 0;
@@ -603,8 +608,14 @@ main(int  argc,
     if (args_info.bm_rm_nc_given)
       opt.benchmark |= 1 << 3;
 
+    if (args_info.bm_ignore_compat_given)
+      opt.benchmark |= 1 << 4;
+
+    if (args_info.benchmark_fuzzy_given)
+      opt.benchmark_fuzzy = args_info.benchmark_fuzzy_arg;
+
     fprintf(opt.benchmark_file,
-            "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+            "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s",
             "ID",
             "TP",
             "FP",
@@ -614,9 +625,17 @@ main(int  argc,
             "PPV",
             "MCC",
             "F1");
+    if (opt.benchmark & ((1 << 2) | (1 << 3)))
+      fprintf(opt.benchmark_file,
+              "\tIR");
+
+    if (opt.benchmark & (1 << 4))
+      fprintf(opt.benchmark_file,
+              "\tIP");
+
+    fprintf(opt.benchmark_file, "\n");
 
     fflush(opt.benchmark_file);
-
   }
 
   input_files = collect_unnamed_options(&args_info, &num_input);
@@ -715,7 +734,7 @@ main(int  argc,
 
     THREADSAFE_FILE_OUTPUT(({
       fprintf(opt.benchmark_file,
-              "%s\t%.1f\t%.1f\t%.1f\t%.1f\t%f\t%f\t%f\t%f\n",
+              "%s\t%.1f\t%.1f\t%.1f\t%.1f\t%f\t%f\t%f\t%f",
               "TOTAL",
               scores.TP,
               scores.FP,
@@ -725,6 +744,16 @@ main(int  argc,
               scores.PPV,
               scores.MCC,
               scores.F1);
+
+      if (opt.benchmark & ((1 << 2) | (1 << 3)))
+        fprintf(opt.benchmark_file,
+                "\t%.1f",
+                opt.benchmark_ign_ref);
+
+      if (opt.benchmark & (1 << 4))
+        fprintf(opt.benchmark_file,
+                "\t%.1f",
+                opt.benchmark_ign_pred);
     }))
 
     fflush(opt.benchmark_file);
@@ -1222,7 +1251,7 @@ process_record(struct record_data *record)
                                record->input_filename);
 
   if (record->tty)
-    vrna_log_info("length = %d\n", length);
+    vrna_log_info("length = %d", length);
 
   mfe_structure = (char *)vrna_alloc(sizeof(char) * (length + 1));
 
@@ -1239,23 +1268,13 @@ process_record(struct record_data *record)
 
   if (opt->probing_data)
     apply_probing_data(vc,
-                       opt->probing_data);
+                       opt->probing_data,
+                       "DEZWX");
 
   if (opt->benchmark)
     ref_structure = vrna_extract_record_rest_structure((const char **)record->rest,
                                                        0,
                                                        VRNA_OPTION_MULTILINE);
-
-#if 0
-  if (opt->shape) {
-    constraints_add_SHAPE(vc,
-                               opt->shape_file,
-                               opt->shape_method,
-                               opt->shape_conversion,
-                               opt->verbose,
-                               VRNA_OPTION_DEFAULT);
-  }
-#endif
 
   if (opt->ligandMotif) {
     add_ligand_motif(vc,
@@ -1336,17 +1355,28 @@ process_record(struct record_data *record)
   }
 
   if (opt->benchmark) {
+    unsigned int ign_pred = 0;
+    unsigned int ign_ref  = 0;
     short *pt = vrna_ptable(mfe_structure);
     short *pt_gold = vrna_ptable_from_string(ref_structure, VRNA_BRACKETS_ANY);
 
+    if (opt->benchmark & (1 << 4))
+      /* remove compatible but non-TP base pairs from pt */
+      ign_pred = vrna_ptable_compat_remove(pt, pt_gold);
+
     if (opt->benchmark & (1 << 2)) {
+      unsigned int bp_before = vrna_ptable_count_bp(pt_gold);
+
       /* remove pseudoknots */
       short *tmp = vrna_pt_pk_remove(pt_gold, 0);
       free(pt_gold);
       pt_gold = tmp;
+
+      ign_ref += bp_before - vrna_ptable_count_bp(pt_gold);
     }
 
     if (opt->benchmark & (1 << 3)) {
+      unsigned int bp_before = vrna_ptable_count_bp(pt_gold);
       /* remove non-canonical basepairs */
       for (unsigned int i = 1; i <= vc->length; ++i) {
         if (pt_gold[i] > i) {
@@ -1366,15 +1396,18 @@ process_record(struct record_data *record)
           }
         }
       }
+      ign_ref += bp_before - vrna_ptable_count_bp(pt_gold);
     }
 
-    vrna_score_t scores = vrna_compare_structure_pt(pt_gold, pt, 0);
+    vrna_score_t scores = vrna_compare_structure_pt(pt_gold, pt, opt->benchmark_fuzzy);
 
     ATOMIC_BLOCK({
       opt->benchmark_tp += scores.TP;
       opt->benchmark_fp += scores.FP;
       opt->benchmark_tn += scores.TN;
       opt->benchmark_fn += scores.FN;
+      opt->benchmark_ign_pred += ign_pred;
+      opt->benchmark_ign_ref  += ign_ref;
     })
 
     if (opt->benchmark_file != stdout) {
@@ -1395,7 +1428,7 @@ process_record(struct record_data *record)
 
     THREADSAFE_FILE_OUTPUT(({
       fprintf(opt->benchmark_file,
-              "%s\t%.1f\t%.1f\t%.1f\t%.1f\t%f\t%f\t%f\t%f\n",
+              "%s\t%.1f\t%.1f\t%.1f\t%.1f\t%f\t%f\t%f\t%f",
               record->id,
               scores.TP,
               scores.FP,
@@ -1405,6 +1438,19 @@ process_record(struct record_data *record)
               scores.PPV,
               scores.MCC,
               scores.F1);
+
+      if (opt->benchmark & ((1 << 2) | (1 << 3)))
+        fprintf(opt->benchmark_file,
+                "\t%.1f",
+                (double)ign_ref);
+
+      if (opt->benchmark & (1 << 4))
+        fprintf(opt->benchmark_file,
+                "\t%.1f",
+                (double)ign_pred);
+
+      fprintf(opt->benchmark_file,
+              "\n");
     }))
 
     fflush(opt->benchmark_file);

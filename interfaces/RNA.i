@@ -54,6 +54,7 @@ extern "C" {
 #include  <ViennaRNA/params/io.h>
 #include  <ViennaRNA/params/salt.h>
 #include  <ViennaRNA/params/default.h>
+#include  <ViennaRNA/params/ribosum.h>
 
 #include  <ViennaRNA/constraints/basic.h>
 #include  <ViennaRNA/constraints/hard.h>
@@ -118,7 +119,10 @@ extern "C" {
 
 #include  <ViennaRNA/sampling/basic.h>
 
+#include  <ViennaRNA/probabilities/basic.h>
 #include  <ViennaRNA/probabilities/basepairs.h>
+#include  <ViennaRNA/probabilities/helices.h>
+#include  <ViennaRNA/probabilities/accessibility.h>
 #include  <ViennaRNA/probabilities/structures.h>
 
 #include  <ViennaRNA/fold.h>
@@ -304,9 +308,12 @@ namespace std {
 %include cuda.i
 %include mfe_window.i
 %include backtrack.i
+
 %include part_func.i
+%include probabilities.i
 %include boltzmann_sampling.i
 %include pf_window.i
+
 %include subopt.i
 %include inverse.i
 %include compare.i

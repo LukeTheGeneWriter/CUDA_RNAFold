@@ -1,0 +1,25 @@
+.. |br| raw:: html
+
+   <br />
+
+.. |arch-logo| image:: gfx/arch_linux_logo_32.png
+                :alt: Arch Linux
+
+.. |osx-logo| image:: gfx/apple_logo_32.png
+
+.. |debian-logo| image:: gfx/debian_logo_32.png
+
+.. |epel-logo| image:: gfx/epel_logo_32.png
+
+.. |fedora-logo| image:: gfx/fedora_logo_32.png
+
+.. |opensuse-logo| image:: gfx/opensuse_logo_32.png
+
+.. |ubuntu-logo| image:: gfx/ubuntu_logo_32.png
+
+.. |win-logo| image:: gfx/windows_logo_32.png
+
+
+
+
+.. binary-packages::

@@ -1,6 +1,6 @@
 include $(top_srcdir)/silent_rules.mk
 
-SUBDIRS = CLA source/man
+SUBDIRS = CLA @RST_MAN_PAGE_DIR@
 
 pkgdata_DATA = \
     viennarna.bib
@@ -9,37 +9,37 @@ clean_latex = \
 { \
   test ! -d build/latex \
   ||  { cd build/latex \
-        && rm -f *.ps *.dvi *.aux *.toc *.idx *.ind *.ilg *.log *.out *.brf *.blg *.bbl viennarna.pdf sphinx.log \
+        && rm -f *.ps *.dvi *.aux *.toc *.idx *.ind *.ilg *.log *.out *.brf *.blg *.bbl viennarna.pdf \
         && cd ../.. ; \
       } \
 }
 
 REFMAN_MANPAGES = \
-    source/man/RNA2Dfold.rst \
-    source/man/RNAaliduplex.rst \
-    source/man/RNAalifold.rst \
-    source/man/RNAcofold.rst \
-    source/man/RNAdistance.rst \
-    source/man/RNAdos.rst \
-    source/man/RNAduplex.rst \
-    source/man/RNAeval.rst \
-    source/man/RNAfold.rst \
-    source/man/RNAheat.rst \
-    source/man/RNAinverse.rst \
-    source/man/RNALalifold.rst \
-    source/man/RNALfold.rst \
-    source/man/RNAmultifold.rst \
-    source/man/RNApaln.rst \
-    source/man/RNAparconv.rst \
-    source/man/RNApdist.rst \
-    source/man/RNAPKplex.rst \
-    source/man/RNAplex.rst \
-    source/man/RNAplfold.rst \
-    source/man/RNAplot.rst \
-    source/man/RNApvmin.rst \
-    source/man/RNAsnoop.rst \
-    source/man/RNAsubopt.rst \
-    source/man/RNAup.rst
+    source/usage/man/RNA2Dfold.rst \
+    source/usage/man/RNAaliduplex.rst \
+    source/usage/man/RNAalifold.rst \
+    source/usage/man/RNAcofold.rst \
+    source/usage/man/RNAdistance.rst \
+    source/usage/man/RNAdos.rst \
+    source/usage/man/RNAduplex.rst \
+    source/usage/man/RNAeval.rst \
+    source/usage/man/RNAfold.rst \
+    source/usage/man/RNAheat.rst \
+    source/usage/man/RNAinverse.rst \
+    source/usage/man/RNALalifold.rst \
+    source/usage/man/RNALfold.rst \
+    source/usage/man/RNAmultifold.rst \
+    source/usage/man/RNApaln.rst \
+    source/usage/man/RNAparconv.rst \
+    source/usage/man/RNApdist.rst \
+    source/usage/man/RNAPKplex.rst \
+    source/usage/man/RNAplex.rst \
+    source/usage/man/RNAplfold.rst \
+    source/usage/man/RNAplot.rst \
+    source/usage/man/RNApvmin.rst \
+    source/usage/man/RNAsnoop.rst \
+    source/usage/man/RNAsubopt.rst \
+    source/usage/man/RNAup.rst
 
 if WITH_REFERENCE_MANUAL
 
@@ -65,7 +65,7 @@ endif WITH_REFERENCE_MANUAL_PDF
 ##--------------------------------------------------##
 if WITH_REFERENCE_MANUAL_BUILD
 
-refman-html: $(pkginclude_HEADERS) doxygen/doxygen-xml $(REFMAN_MANPAGES)
+refman-html: $(pkginclude_HEADERS) doxygen/doxygen-xml $(REFMAN_MANPAGES) CLA/@CLA_I_PDF_NAME@ CLA/@CLA_E_PDF_NAME@
 	$(sphinx_verbose)(rm -f refman-html && \
     $(SPHINXBUILD) -M html source build >sphinx.log 2>&1 && \
     touch refman-html) || cat sphinx.log
@@ -88,21 +88,21 @@ if WITH_REFERENCE_MANUAL_PDF
 
 $(REFERENCE_MANUAL_FILES_PDF): doxygen/doxygen-xml
 	$(sphinx_verbose)$(clean_latex); \
-  $(SPHINXBUILD) -M latex source build >>sphinx.log 2>&1 && \
-  cd build/latex; $(LATEX_CMD) -interaction=nonstopmode viennarna >>sphinx.log 2>&1; \
-  $(MAKEINDEX_CMD) -s python.ist viennarna.idx >>sphinx.log 2>&1; \
-  $(BIBTEX_CMD) viennarna >>sphinx.log 2>&1; \
-  $(LATEX_CMD) -interaction=nonstopmode viennarna >>sphinx.log 2>&1; \
-  $(LATEX_CMD) -interaction=nonstopmode viennarna >>sphinx.log 2>&1; \
+  $(SPHINXBUILD) -M latex source build >sphinx_latex.log 2>&1 && \
+  cd build/latex; $(LATEX_CMD) -interaction=nonstopmode viennarna >>../../sphinx_latex.log 2>&1; \
+  $(MAKEINDEX_CMD) -s python.ist viennarna.idx >>../../sphinx_latex.log 2>&1; \
+  $(BIBTEX_CMD) viennarna >>../../sphinx_latex.log 2>&1; \
+  $(LATEX_CMD) -interaction=nonstopmode viennarna >>../../sphinx_latex.log 2>&1; \
+  $(LATEX_CMD) -interaction=nonstopmode viennarna >>../../sphinx_latex.log 2>&1; \
   latex_count=8 ; \
   while grep -E -s 'Rerun (LaTeX|to get cross-references right)' viennarna.log && [ $$latex_count -gt 0 ] ;\
       do \
         echo "Rerunning latex...." ;\
-        $(LATEX_CMD) -interaction=nonstopmode viennarna >>sphinx.log 2>&1;\
+        $(LATEX_CMD) -interaction=nonstopmode viennarna >>../../sphinx_latex.log 2>&1;\
         latex_count=`expr $$latex_count - 1` ;\
       done; \
-  $(MAKEINDEX_CMD) -s python.ist viennarna.idx >>sphinx.log 2>&1;\
-  $(LATEX_CMD) -interaction=nonstopmode viennarna >>sphinx.log 2>&1; \
+  $(MAKEINDEX_CMD) -s python.ist viennarna.idx >>../../sphinx_latex.log 2>&1;\
+  $(LATEX_CMD) -interaction=nonstopmode viennarna >>../../sphinx_latex.log 2>&1; \
   mv viennarna.pdf "../../$(REFERENCE_MANUAL_FILES_PDF)"; \
   cd ../..; \
   $(clean_latex);
@@ -171,9 +171,8 @@ uninstall-pdfDATA: vrna_pdfrefman_uninst
 
 EXTRA_DIST =  $(pkgdata_DATA) \
               source \
-              breathe \
+              sphinx-extensions \
               man2rst.py \
-              requirements.txt \
               refman-html \
               build \
               @REFERENCE_MANUAL_PDF_NAME@

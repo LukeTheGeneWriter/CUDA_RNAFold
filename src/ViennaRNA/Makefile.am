@@ -336,11 +336,13 @@ vrna_constraints_HEADERS = \
     constraints/hard.h \
     constraints/SHAPE.h \
     constraints/soft.h \
+    constraints/soft_iip.h \
     constraints/soft_special.h
 
 
 vrna_probing_HEADERS = \
     probing/basic.h \
+    probing/crosslink.h \
     probing/SHAPE.h \
     probing/strategy_deigan.h \
     probing/strategy_eddy.h \
@@ -402,8 +404,11 @@ vrna_partfunc_HEADERS =   \
     partfunc/gquad.h
 
 
-vrna_probabilities_HEADERS =   \
-    probabilities/basepairs.h     \
+vrna_probabilities_HEADERS =  \
+    probabilities/basic.h \
+    probabilities/basepairs.h \
+    probabilities/accessibility.h \
+    probabilities/helices.h \
     probabilities/structures.h
 
 
@@ -422,7 +427,8 @@ vrna_combinatorics_HEADERS = \
 
 
 vrna_inverse_HEADERS = \
-    inverse/basic.h
+    inverse/basic.h \
+    inverse/linearbpseeds.h
 
 
 vrna_grammar_HEADERS = \
@@ -585,6 +591,7 @@ libRNA_constraints_la_SOURCES = \
     constraints/hard.c \
     constraints/soft.c \
     constraints/soft_cb_multi.c \
+    constraints/soft_iip.c \
     constraints/sc_cb_mod.c \
     constraints/sc_cb_mod_parser.c \
     constraints/sc_cb_mod_wrappers.c \
@@ -592,6 +599,7 @@ libRNA_constraints_la_SOURCES = \
 
 
 libRNA_probing_la_SOURCES = \
+    probing/crosslink.c \
     probing/probing.c \
     probing/strategy_chain.c \
     probing/strategy_deigan.c \
@@ -612,7 +620,8 @@ libRNA_math_la_SOURCES = \
     math/fun_kde.c \
     math/fun_linear.c \
     math/fun_log.c \
-    math/fun_logistic.c
+    math/fun_logistic.c \
+    math/fun_logit.c
 
 
 libRNA_structures_la_SOURCES = \
@@ -725,7 +734,8 @@ libRNA_partfunc_la_SOURCES = \
 
 libRNA_probabilities_la_SOURCES = \
     probabilities/equilibrium_probs.c \
-    probabilities/probs_structures.c
+    probabilities/probs_structures.c \
+    probabilities/prob_wrappers.c
 
 
 libRNA_subopt_la_SOURCES = \
@@ -749,7 +759,8 @@ libRNA_params_la_SOURCES = \
 
 
 libRNA_inverse_la_SOURCES = \
-    inverse/inverse.c
+    inverse/inverse.c \
+    inverse/linearbpseeds.cpp
 
 
 libRNA_combinatorics_la_SOURCES = \
@@ -818,6 +829,13 @@ RNAPUZZLER_INC = \
     plotting/RNApuzzler/includes/rotationAngle.inc \
     plotting/RNApuzzler/includes/svgArcs.inc
 
+EQM_PROBS_INC = \
+    probabilities/accessibility.inc \
+    probabilities/helices.inc \
+    probabilities/multistrand.inc \
+    probabilities/outside_circ.inc \
+    probabilities/unstructured_domains.inc
+
 # static library for subpackages
 all-local:      libRNA.a
 
@@ -840,6 +858,7 @@ noinst_HEADERS  = params/intl11.h \
                   params/1.8.4_epars.h \
                   params/1.8.4_intloops.h \
                   constraints/sc_cb_intern.h \
+                  probabilities/eqm_probs_shared.h \
                   ${RNAPUZZLER_H} \
                   list.h \
                   ${SVM_H} \
@@ -864,11 +883,14 @@ EXTRA_DIST =  $(pkginclude_HEADERS) \
               constraints/wrap_multibranch_hc.inc \
               constraints/multibranch_sc.inc \
               constraints/multibranch_sc_pf.inc \
+              constraints/sc_iip_shared.h \
+              params/ribosum_scores.inc \
               params/svm_model_avg.inc \
               params/svm_model_sd.inc \
               sampling/data_structures_nonred.inc \
               plotting/ps_helpers.inc \
               ${RNAPUZZLER_INC} \
+              ${EQM_PROBS_INC} \
               landscape/local_neighbors.inc \
               ${SVM_H} \
               ${JSON_H} \

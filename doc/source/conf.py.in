@@ -4,6 +4,8 @@
 # list see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+from datetime import datetime
+
 # -- Path setup --------------------------------------------------------------
 
 # If extensions (or modules to document with autodoc) are in another directory,
@@ -16,8 +18,11 @@
 import os
 import sys
 sys.path.insert(0, os.path.abspath('.'))
-sys.path.insert(0, os.path.abspath('@top_srcdir@/doc/breathe'))
-sys.path.insert(0, os.path.abspath('@top_builddir@/doc/breathe'))
+sys.path.insert(0, os.path.abspath("./_ext"))
+sys.path.insert(0, os.path.abspath('@top_srcdir@/doc/sphinx-extensions/breathe'))
+sys.path.insert(0, os.path.abspath('@top_builddir@/doc/sphinx-extensions/breathe'))
+sys.path.insert(0, os.path.abspath('@top_srcdir@/doc/sphinx-extensions/sphinx-contributors/src'))
+sys.path.insert(0, os.path.abspath('@top_builddir@/doc/sphinx-extensions/sphinx-contributors/src'))
 sys.path.insert(0, os.path.abspath('@top_srcdir@/interfaces/Python/'))
 sys.path.insert(0, os.path.abspath('@top_builddir@/interfaces/Python/'))
 
@@ -25,7 +30,7 @@ sys.path.insert(0, os.path.abspath('@top_builddir@/interfaces/Python/'))
 # -- Project information -----------------------------------------------------
 
 project = '@PACKAGE_NAME@'
-copyright = '1994 - 2025, Ronny Lorenz, Ivo L. Hofacker, et al.'
+copyright = f"1994 - {datetime.now().year}, ViennaRNA developers"
 author = 'Ronny Lorenz, Ivo L. Hofacker, et al.'
 
 # The full version, including alpha/beta/rc tags
@@ -47,8 +52,11 @@ extensions = [
     'sphinxcontrib.bibtex',
     'breathe',
     'sphinx_copybutton',
-    'sphinx_rtd_theme',
-    'myst_parser'
+    'pydata_sphinx_theme',
+    'sphinx_design',
+    'myst_parser',
+    'json_binaries',
+    'sphinx_contributors'
 ]
 
 mathjax_path = "js/mathjax/tex-chtml.js"
@@ -97,6 +105,10 @@ napoleon_type_aliases = {
     "std::vector<FLT_OR_DBL>" : "list-like(double)",
 }
 
+
+myst_enable_extensions = ["colon_fence"]
+
+
 autoclass_content = "both"
 autodoc_class_signature = "mixed"
 autodoc_default_options = {
@@ -130,16 +142,53 @@ option_emphasise_placeholders = True
 # -- Options for HTML output -------------------------------------------------
 
 #html_logo = "gfx/vrna_logo.png"
-html_favicon = 'gfx/vrna_32.png'
+html_favicon = 'gfx/vrna_logo_32.png'
+
+html_last_updated_fmt = ""
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-html_theme = 'sphinx_rtd_theme'
+#html_theme = 'sphinx_rtd_theme'
+html_theme = "pydata_sphinx_theme"
 html_theme_options = {
-    'logo_only': False,
-    'display_version': False,
+    "logo": {
+      "text": "@PACKAGE_NAME@",
+      "image_light": "gfx/vrna_logo_light.svg",
+      "image_dark" : "gfx/vrna_logo_dark.svg",
+    },
+    "navbar_align": "left",
+    "header_links_before_dropdown": 4,
+    "icon_links": [
+      {
+        "name": "Github",
+        "url" : "https://github.com/ViennaRNA/ViennaRNA",
+        "icon": "fa-brands fa-square-github",
+        "type": "fontawesome",
+      },
+      {
+        "name": "PyPI",
+        "url" : "https://pypi.org/project/ViennaRNA/",
+        "icon": "fa-custom fa-pypi",
+        "type": "fontawesome",
+      },
+      {
+        "name": "Bioconda",
+        "url" : "https://bioconda.github.io/recipes/viennarna/README.html#package-viennarna",
+        "icon": "fa-custom fa-bioconda",
+        "type": "fontawesome",
+      },
+    ],
+    "footer_start": ["copyright"],
+    "footer_center": ["last-updated"],
+    "footer_end": ["sphinx-version", "theme-version"],
 }
+
+# sphinx-copybutton config
+#copybutton_exclude = '.linenos, .gp .go'
+copybutton_prompt_text = r">>> |\.\.\. |\$ |In \[\d*\]: | {2,5}\.\.\.: | {5,8}: "
+copybutton_prompt_is_regexp = True
+copybutton_line_continuation_character = "\\"
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
@@ -147,6 +196,11 @@ html_theme_options = {
 html_static_path = ['_static']
 html_css_files = [
     'css/custom.css',
+]
+html_js_files = [
+    'js/jquery-4.0.0.js',
+    'js/viennarna.js',
+    ('js/custom-icons.js', {"defer": "defer"}),
 ]
 html_show_sourcelink = False
 html_title = "@PACKAGE_NAME@ Package"
@@ -163,7 +217,25 @@ html_context = {
             "https://github.com/ViennaRNA/ViennaRNA/issues",
         ),
     ],
+    "default_mode": "light"
 }
+
+# remove sidebar from install page
+html_sidebars = {
+  "**": ["sidebar-nav-bs.html", "sidebar-ethical-ads.html"],
+  "index": [],
+  "install": [],
+  "news": [],
+  "changelog": [],
+  "bibliography": [],
+  "citing": [],
+  "faq": [],
+  "contributors": [],
+  "about": [],
+  "license": [],
+}
+# Use 'part' as the top-level sectioning unit instead of 'chapter'
+#latex_toplevel_sectioning = 'part'
 
 latex_elements = {
     # The paper size ('letterpaper' or 'a4paper').
@@ -196,3 +268,121 @@ breathe_show_define_initializer = False
 breathe_show_include = True
 breathe_show_decl_file_include = True
 breathe_default_members = ('members', 'undoc-members')
+
+# sphinx-contributors settings
+sphinx_contributors_conf = {
+    "avatar_image_default" : "sc_user_avartar_default.svg",
+    "all_contributors" : True,
+    "all_contributors_file" : "@top_srcdir@/.all-contributorsrc",
+}
+
+# json binary packages settings
+jb_json_dir = "../packaging/json"
+
+package_descriptions =  {
+  'viennarna-src'     : 'ViennaRNA Package - Source Code',
+  'viennarna'         : 'ViennaRNA Package - Core',
+  'perl-rna'          : 'ViennaRNA Package - Perl 5 bindings',
+  'python3-rna'       : 'ViennaRNA Package - Python 3 bindings',
+  'viennarna-dev'     : 'ViennaRNA Package - Development files',
+  'viennarna-doc'     : 'ViennaRNA Package - Reference Manual',
+  'viennarna-win'     : 'ViennaRNA Package - Windows Installer',
+  'viennarna-macosx'  : 'ViennaRNA Package - MacOS X Installer',
+}
+
+jb_packages = {
+  "sourcecode": {
+              'package-items' : {
+                'viennarna-src-tbi' : package_descriptions['viennarna-src']
+              },
+              'label': "Source Code"
+            } ,
+  "arch":   {
+              'package-items' : {
+                'viennarna'         : package_descriptions['viennarna'],
+                'perl-rna'          : package_descriptions['perl-rna'],
+                'python-rna'        : package_descriptions['python3-rna']
+              },
+              'label': "Arch"
+            } ,
+  "fedora": {
+              'package-items' : {
+                'tbi-viennarna'         : package_descriptions['viennarna'],
+                'tbi-perl-rna'          : package_descriptions['perl-rna'],
+                'tbi-python3-rna'       : package_descriptions['python3-rna'],
+                'tbi-viennarna-devel'   : package_descriptions['viennarna-dev']
+              },
+              'label': "Fedora"
+            } ,
+  "debian": {
+              'package-items' : {
+                'viennarna'         : package_descriptions['viennarna'],
+                'perl-rna'          : package_descriptions['perl-rna'],
+                'python3-rna'       : package_descriptions['python3-rna'],
+                'viennarna-dev'     : package_descriptions['viennarna-dev'],
+                'viennarna-doc'     : package_descriptions['viennarna-doc']
+              },
+              'label': "Debian"
+            } ,
+  "ubuntu": {
+              'package-items' : {
+                'viennarna'         : package_descriptions['viennarna'],
+                'perl-rna'          : package_descriptions['perl-rna'],
+                'python3-rna'       : package_descriptions['python3-rna'],
+                'viennarna-dev'     : package_descriptions['viennarna-dev'],
+                'viennarna-doc'     : package_descriptions['viennarna-doc']
+              },
+              'label': "Ubuntu"
+            } ,
+  "opensuse":{
+              'package-items' : {
+                'tbi-viennarna'         : package_descriptions['viennarna'],
+                'tbi-perl-rna'          : package_descriptions['perl-rna'],
+                'tbi-python3-rna'       : package_descriptions['python3-rna'],
+                'tbi-viennarna-devel'   : package_descriptions['viennarna-dev']
+              },
+              'label': "OpenSuse"
+            } ,
+  "epel":   {
+              'package-items' : {
+                'tbi-viennarna'         : package_descriptions['viennarna'],
+                'tbi-perl-rna'          : package_descriptions['perl-rna'],
+                'tbi-python3-rna'       : package_descriptions['python3-rna'],
+                'tbi-viennarna-devel'   : package_descriptions['viennarna-dev']
+              },
+              'label': "EPEL"
+            } ,
+  "win":    {
+              'package-items' : {
+                'viennarna-win'     : package_descriptions['viennarna-win']
+              },
+              'label': "Windows",
+              'text' : [
+                { 'warning' : "The Windows installer will **not** change the ``PATH`` variable of your system. " \
+                              "In order to omit the path to the binaries while using the programs of the " \
+                              "ViennaRNA Package, please add the path of your ViennaRNA Package installation " \
+                              "directory to your ``PATH`` variable **manually**."
+                },
+                { 'tip' : "The Windows installer doesn't include python bindings for ``RNAlib``! However, " \
+                          "they can be manually installed from `PyPI <https://pypi.org/project/ViennaRNA/>`__."
+                }
+              ]
+            } ,
+  "osx":    {
+              'package-items' : {
+                'viennarna-macosx'  : package_descriptions['viennarna-macosx']
+              },
+              'label': "MacOS X",
+              'text' : [
+                { 'note' : "Two installers for Mac OS X are available here, one for ``x86_64`` Intel CPUs " \
+                           "(:bdg-danger:`x86_64`) that should work out of the box for all ``x86_64`` based " \
+                           "Macs, and a second (:bdg-danger:`arm64`) that runs on newer ARM-based Macs (M1-M3)."
+                },
+                { 'tip' : "The installers include Python bindings for the Python versions that ship with the " \
+                          "respective MacOS X. If you require Python bindings for any other Python version, " \
+                          "please install them separately, e.g. from `PyPI <https://pypi.org/project/ViennaRNA/>`__."
+                }
+              ]
+            }
+}
+

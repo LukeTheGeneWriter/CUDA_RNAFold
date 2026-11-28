@@ -356,11 +356,152 @@ def hard_constraints(args):
     return 1  # Failure
 
 
+#############################
+#                           #
+#      Soft Consensus       #
+#                           #
+#############################
+
+class SoftConsensus:
+    """Create consensus object from given msa that can provide phylogenetic information in soft constraint
+    """
+    # def __init__(self, alignment, md=RNA.md()):
+    def __init__(self, alignment, ps_bound=-3):
+        try:
+            import RNA
+            import numpy as np
+        except:
+            raise Exception("Soft consensus requires viennaRNA and numpy")
+        # self.md = md
+        self._alignment = [seq for seq in alignment]
+        self._consensus = ""
+        self._fc = None
+        self._ps_bound = ps_bound
+        self._ps_energy_bps = []      # 1-indexed
+        self._dominant_bps = []   # 1-indexed
+        self._md = RNA.md()
+        self._fold()
+
+
+    def _fold(self):
+        """Get consensus structure and bpp
+        """
+        try:
+            import RNA
+            import numpy as np
+        except:
+            raise Exception("Soft consensus requires viennaRNA and numpy")
+        
+        fc = RNA.fold_compound(self._alignment, self._md)
+        ss, mfe = fc.mfe()
+        fc.exp_params_rescale(mfe)
+        # _, self.fee = fc.pf()
+        fc.pf()
+
+        self._consensus = ss
+        self._fc = fc
+
+        self._ps_energy_bps = self._pseudo_energy()
+
+        self._dominant_bps = [(ai, aj) for ai, aj in zip(*np.where(self._ps_energy_bps<0))]
+
+
+    def _pseudo_energy(self):
+        """Compute basepair pseudo energy matrix from phylogenetic informations
+        """
+        try:
+            import RNA
+            import numpy as np
+        except:
+            raise Exception("Soft consensus requires viennaRNA and numpy")
+        RT = RNA.GASCONST*(self._md.temperature + RNA.K0)/1000
+        bpp = np.array(self._fc.bpp())
+        np.set_printoptions(threshold=np.inf)
+
+        # Set unpaired and highly paired bps to NaN
+        # paired = bpp>=0.99
+        paired = bpp>=0.99
+        unpaired = bpp==0
+        bpp[paired] = np.nan
+        bpp[unpaired] = np.nan
+
+        # Pseudo-energy
+        # ensure all ps satisfy ps_bound (default=-3) <= ps <= 0
+        ps = np.maximum(self._ps_bound, np.minimum(0, -RT*np.log(bpp/(1-bpp))))
+
+        ps[unpaired] = 0
+        # Set a cap for high paired bp
+        ps[paired] = self._ps_bound
+        # ps[paired] = -RT * 2
+
+        return ps
+
+
+    def _get_energy_of_aligned_seq(self, aligned):
+        """Return pseudo energy matrix for aligned sequence
+        """
+
+        try:
+            import numpy as np
+        except:
+            raise Exception("Soft consensus requires numpy")
+
+        ungap = np.array(['X']+list(aligned)) != '-'
+        l = np.sum(ungap)
+        ungap_bps = np.outer(ungap, ungap)
+        res = self._ps_energy_bps.copy()
+        return res[ungap_bps].reshape((l,l))
+
+
+    def fc_of_aligned_seq(self, aligned):
+        """Create fold compound for given aligned sequence with soft constraint
+
+        Args:
+            aligned: aligned sequence of interest or its index in the alignment
+        """
+        try:
+            import RNA
+            import numpy as np
+        except:
+            raise Exception("Soft consensus requires viennaRNA and numpy")
+
+        if isinstance(aligned, int):
+            aligned_seq = self._alignment[aligned]
+        else:
+            aligned_seq = ''.join(aligned)
+        seq = aligned_seq.replace('-', '')
+        # fc = RNA.fold_compound(seq, self.md)
+        fc = RNA.fold_compound(seq)
+
+        sc = [ (i, j, v)
+                for i, row
+                in enumerate(self._get_energy_of_aligned_seq(aligned_seq).tolist())
+                for j, v
+                in enumerate(row)
+                if v != 0 ]
+
+        for i, j, v in sc:
+            fc.sc_add_bp(i, j, v)
+
+        return fc
+
 def soft_constraints(args):
     """
     RNAsoftcons implementations
     """
-    print("Not implemented yet!")
+    aln = _read_alignment(args)
+    if aln != None:
+        bound = args.bound
+        if bound > 0:
+            # TODO: add warning
+            bound = -bound
+        soft = SoftConsensus(map(lambda t: t[1], aln), bound)
+        for name, seq in aln:
+            fc = soft.fc_of_aligned_seq(seq)
+            ss, mfe = fc.mfe()
+            seq = seq.replace('-', '')
+            args.output_stream.write(f">{name}\n{seq}\n{ss} ({mfe:6.2f})\n")
+        return 0
 
     return 1  # Failure
 
@@ -531,6 +672,11 @@ def main():
                                          """,
                                          help='RNAsoftcons mode',
                                          parents=[core])
+    soft_parser.add_argument("-b",
+                         "--bound",
+                         type = float,
+                         help = "The pseudo_energy bound for each base pair. Positive value will be automatically converted to negative",
+                         default = -3)
 
     soft_parser.set_defaults(func = soft_constraints)
 

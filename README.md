@@ -104,8 +104,8 @@ version your driver supports.
 
 Usually you'll simply unpack the distribution tarball, configure and make:
 ```
-tar -zxvf ViennaRNA-2.7.2.tar.gz
-cd ViennaRNA-2.7.2
+tar -zxvf ViennaRNA-2.8.0.tar.gz
+cd ViennaRNA-2.8.0
 ./configure
 make
 sudo make install
@@ -136,7 +136,7 @@ script:
    program `RNALfold`:
 ```
 cd src
-tar -xzf libsvm-3.35.tar.gz
+tar -xzf libsvm-3.37.tar.gz
 cd ..
 ```
 
@@ -144,7 +144,7 @@ cd ..
    program `RNAmultifold`:
 ```
 cd src
-tar -xjf dlib-20.0.tar.bz2
+tar -xzf dlib-20.0.1.tar.gz
 cd ..
 ```
 

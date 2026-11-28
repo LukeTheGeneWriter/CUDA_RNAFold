@@ -230,6 +230,13 @@ off
 hidden
 
 
+option  "log-func" -
+"Include name of the function that issued the log.\n\n"
+flag
+off
+hidden
+
+
 option  "benchmark" -
 "Perform a prediction performance test (benchmark) based on reference structures taken from the input.\n\n"
 flag
@@ -242,6 +249,7 @@ option  "bm-output" -
 string
 typestr="filename"
 optional
+dependon="benchmark"
 hidden
 
 
@@ -254,18 +262,48 @@ hidden
 
 
 option  "bm-rm-pk" -
-"Remove pseudo-knots from the reference structure before computing benchmark.\n\n"
+"Remove pseudo-knots from the reference structure before computing benchmark.\n"
+details="This option adds a new output column \"IR\" to keep track of the number\
+ of reference structure base pairs that have been ignored for the benchmark.\n\n"
 flag
 off
+dependon="benchmark"
 hidden
 
 
 option  "bm-rm-nc" -
-"Remove non-canonical base pairs from the reference structure before computing benchmark.\n\n"
+"Remove non-canonical base pairs from the reference structure before computing benchmark.\n"
+details="This option adds a new output column \"IR\" to keep track of the number\
+ of reference structure base pairs that have been ignored for the benchmark.\n\n"
 flag
 off
 hidden
 
+
+option  "bm-ignore-compat" -
+"Ignore predicted base pairs compatible with the reference strucure.\n"
+details = "Predicted base pairs that are absent from the reference but do not structurally\
+ contradict it (i.e. do not cross any reference base pair) are excluded from the false\
+ positive count and reclassified as true negatives for these relaxed metrics.\n\
+ This option adds a new output column \"IP\" to keep track of the number of predicted\
+ base pairs that have been ignored for the benchmark.\n\n"
+flag
+off
+dependon="benchmark"
+hidden
+
+
+option  "benchmark-fuzzy" -
+"Allow base pair slippage when comparing the predicted structure to the reference.\n"
+details="A predicted base pair (p,q) is counted as a true positive if it lies within +/- this many\
+ nucleotides of a reference base pair (i,j). Each reference base pair can only be matched by one\
+ predicted base pair; once claimed it can't be counted again by another predicted pair.\n\n"
+int
+typestr="INT"
+default="0"
+optional
+dependon="benchmark"
+hidden
 
 
 section "Algorithms"
@@ -430,7 +468,7 @@ hidden
 
 
 section "Experimental Structure Probing Data"
-sectiondesc="The following arguments and siwtches control various implementations that allow for\
+sectiondesc="The following arguments and switches control various implementations that allow for\
  guiding the structure prediction with the help of additional (experimental) RNA structure probing\
  data, such as SHAPE, DMS, etc.\n\n"
 
@@ -482,7 +520,9 @@ details="The following strategies (methods) are available to convert structure p
  observed pairing probabilities will be penalized during the folding recursion. The magnitude of\
  the penalties can affected by adjusting the factor beta (e.g. --sp-strategy=\"Zb0.8\").\n\n\
  'W': Apply a given vector of perturbation energies to unpaired nucleotides according to Washietl et al 2012.\
- Perturbation vectors can be calculated by using RNApvmin.\n\n"
+ Perturbation vectors can be calculated by using RNApvmin.\n\n\
+ 'X': Cross-linking data input, according to Lorenz et al. 2026.\
+ Use interval pairs derived from cross-linking experiments to guide the structure prediction.\n\n"
 string
 typestr="strategy"
 dependon="sp-data"

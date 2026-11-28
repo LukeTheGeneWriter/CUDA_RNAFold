@@ -1,20 +1,106 @@
+Version 2.8.0
+-------------
+{bdg-primary-line}`11 - 06 - 2026`
+
+::: {div} sd-text-primary sd-font-weight-bold
+Version 2.8.0 introduces interacting interval pair (IIP) soft constraints,
+enabling the use of experimental structure probing data derived from RNA
+crosslinking experiments to guide structure prediction!
+:::
+
+With our new release we finally provide an *exact algorithmic implementation
+for integrating RNA crosslinking data* to guide the structure prediction. In
+contrast to the heuristic approach presented in
+[Skibinski et al. 2025](https://doi.org/10.1007/978-981-95-0695-8_13), the
+new IIP soft constraints feature allows for addressing all candidate structures
+that support a particular pair of sequence intervals exactly once. Consequently,
+guiding potentials (soft constraints) derived from interval pairs are independent
+of the length of the intervals.
+
+Another major change since version 2.7.2 is related to **energy parameters for
+G-Quadruplexes and modified bases**. For the former, we fix a wrong unit conversion
+that existed since the introduction of G-Quadruplex support in 2012, that rendered
+quadruplexes about four times too stable. For the latter, we fix the discrepancy
+between results obtained from `RNAfold` compared to using the API directly. In
+particular, our executable programs with modified base support pre-process the input
+sequences to substitute any modified base by its fallback base, as specified in
+the modified base parameter file, before handing it over to the API. Unfortunately,
+using the v2.7.x API directly without this preprocessing step would yield different
+(wrong) results. The related API functions now internally handle this preprocessing
+automagically, so no user intervention is necessary.
+
+In addition, the new release fixes many computational bugs, compilation problems
+with more recent versions of maintainer tools, such as required for the Python
+and Perl interfaces, and adds many new features. Most notably, we added the
+[LinearBPDesign Scheme](https://doi.org/10.1186/s13015-025-00278-6) to
+`RNAinverse` and include new and updated energy parameter files for pseudouridine,
+N1-methyl-pseudouridine, and dihydrouridine. Moreover, the `RNAconsensus` tool
+finally implements the [SoftConsensus Scheme](https://doi.org/10.1089/cmb.2024.0519).
+As of this version we also **removed the Python 2 support!**
+
+Last but not least, we introduce a new look for the HTML documentation.
+
+The full list of changes, bug fixes and additional features is available in the
+Changelog for version 2.8.0.
+
+
+Version 2.7.0
+-------------
+{bdg-primary-line}`11 - 10 - 2024`
+
+::: {div} sd-text-primary sd-font-weight-bold
+Finally, version 2.7 brings G-quadruplex support for circular RNAs and new methods for
+integrating experimental RNA structure probing data!
+:::
+
+This new release brings the source tree closer to the long-awaited version 3. More code
+within RNAlib and the executable programs has been transformed to use the v3 API. The
+next major release will then turn-on deprecation warnings by default to warn any
+third-party programs that rely on our library to take action and adapt their code
+accordingly. While several bugs have been fixed, tons of additional features have been
+implemented. Note, that the decomposition scheme for global RNA structure prediction
+changed from using an M1 DP matrix (exactly one branch within a multiloop) to M2
+(at least two branches within a multiloop). This change not only slightly reduces the
+overall runtime but also unifies the implementations for circular RNAs, global and
+local RNA structure prediction.
+
+Moreover, the API underwent a major clean-up to unify the naming of functions and the
+data types of their input and output parameters. RNAlib header include files have now
+been grouped into separate subdirectories to obtain a better structured interface. As
+usual, the full list of changes, bug fixes and additional features can be found at the
+Changelog for version 2.7.0.
+
+
 Version 2.6.0
 -------------
+{bdg-primary-line}`06 - 09 - 2023`
 
-This version introduces modified nucleotides support and a physics-based model to
-correct for predictions at non-standard (monovalent) salt concentrations.
-At this time we include publically available energy parameters for inosine,
-pseudouridine, m6A, 7DA, and purine (a.k.a. nebularine). In addition, we add
+::: {div} sd-text-primary sd-font-weight-bold
+With version 2.6 we introduce modifed base support and mono-valent salt corrections!
+:::
+
+Several of our executable tools received support for adding additional energy parameters
+for modified bases. At this time we include publically available energy parameters for
+inosine, pseudouridine, m6A, 7DA, and purine (a.k.a. nebularine). In addition, we add
 stacking parameters for dihydrouridine as predicted by Rosetta/RECESS.
+The implementations allow for easily adding more parameters if they become available.
+Additionally, we finally integrate a physics-based model to correct energy contributions
+based on the concentrations of mono-valent ions in solution, such as sodium. This
+correction is available for virtually all executable programs and easily accessible
+within our C-library.
 
 See the Changelog for version 2.6.0 for a complete list of new features and bugfixes.
 
 
 Version 2.5.0
 -------------
+{bdg-primary-line}`11 - 08 - 2021`
 
-The all new release of version 2.5 brings multi-strand interaction prediction! The
-new executable tool RNAmultifold is the successor of the RNA-RNA dimer interaction
+::: {div} sd-text-primary sd-font-weight-bold
+The all new release of version 2.5 brings multi-strand interaction prediction!
+:::
+
+The new executable tool RNAmultifold is the successor of the RNA-RNA dimer interaction
 prediction tool RNAcofold and effectively lifts the restriction to just two interacting
 strands. It follows the same principle of concatenating the RNA strands that shall
 form a complex and then predicts MFE and partition function. Along with that, it can
@@ -26,8 +112,12 @@ and fixed bugs.
 
 Version 2.4.0
 -------------
+{bdg-primary-line}`08 - 01 - 2017`
 
+::: {div} sd-text-primary sd-font-weight-bold
 With version 2.4 sliding-window structure prediction receives the constraint framework!
+:::
+
 Starting with this version, the sliding-window secondary structure prediction implementations
 as available through RNALfold, RNAplfold, and RNALalifold are constraints-aware. Thus, they
 can readily incorporate RNA structure probing data, such as from SHAPE experiments, etc. 
@@ -36,16 +126,22 @@ See the Changelog for version 2.4.0 for a complete list of new features and bugf
 
 Version 2.3.0
 -------------
+{bdg-primary-line}`11 - 01 - 2016`
 
-This version introduces the unstructured domain extension of the RNA folding grammar! This
-extension adds RNA-ligand interactions, e.g. RNA-protein, for unpaired stretches in RNA
-secondary structures. The feature is easy to use through the command file interface in RNAfold.
+::: {div} sd-text-primary sd-font-weight-bold
+Version 2.3 introduces the unstructured domain extension of the RNA folding grammar!
+:::
+
+This extension adds RNA-ligand interactions, e.g. RNA-protein, for unpaired stretches in
+RNA secondary structures. The feature is easy to use through the command file interface
+in RNAfold.
 
 See the Changelog for version 2.3.0 for a complete list of new features and bugfixes.
 
 
 Version 2.2.0
 -------------
+{bdg-primary-line}`01 - 25 - 2016`
 
 After almost a year without a new release, we are happy to announce many new features. This
 version officially introduces (generic) hard- and soft-constraints for many of the folding
@@ -60,11 +156,16 @@ See the Changelog for version 2.2.0 for a complete list of new features and bugf
 
 Version 2.1.9
 -------------
+{bdg-primary-line}`02 - 05 - 2015`
 
-This is a major bugfix release that changes the way how the ViennaRNA Package handles
-dangling end and terminal mismatch contributions for exterior-, and multibranch loops. We strongly
-recommend upgrading your installation to this or a newer version to obtain predictions that are
-better comparable to RNAstructure or UNAFold.
+::: {div} sd-text-primary sd-font-weight-bold
+This is a major bugfix release
+:::
+
+This release changes the way how the ViennaRNA Package handles dangling end and terminal mismatch
+contributions for exterior-, and multibranch loops. We strongly recommend upgrading your
+installation to this or a newer version to obtain predictions that are better comparable to
+RNAstructure or UNAFold.
 
 Please see the Changelog for version 2.1.9 for further details on the actual changes to the
 underlying energy parameters.
@@ -72,6 +173,7 @@ underlying energy parameters.
 
 Version 2.1.7
 -------------
+{bdg-primary-line}`04 - 13 - 2014`
 
 For a long time, Mac OS X users were not able to correctly build the Perl/Python interface of the
 ViennaRNA Package. Starting with v2.1.7, this limitation has been removed, and the interface should
@@ -82,6 +184,7 @@ Please see the Install Notes for Mac OS X users for further details.
 
 Version 2.1.0
 -------------
+{bdg-primary-line}`01 - 25 - 2013`
 
 Since ViennaRNA Package Version 2.1.0 we have enabled G-Quadruplex prediction support into
 RNAfold, RNAcofold, RNALfold, RNAalifold, RNAeval and RNAplot.

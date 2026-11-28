@@ -1,107 +1,215 @@
-.. RNA documentation master file, created by
-   sphinx-quickstart on Thu Jul 28 23:52:58 2022.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
+:html_theme.sidebar_secondary.remove:
 
-A Library for predicting and comparing RNA secondary structures
----------------------------------------------------------------
+.. raw:: html
 
-.. image:: gfx/vrna.png
-  :height: 200px
-  :align: left
+    <style type="text/css">
+        h1 {display: none;}
+        .bd-main .bd-content .bd-article-container {max-width: 100%;}
+        .big-font {font-size: var(--pst-font-size-h4); color: var(--pst-color-primary)}
+        .bd-footer-article{display: none;}
+    </style>
 
-The core of the **ViennaRNA Package** (:cite:t:`lorenz:2011,hofacker:1994`)
-is formed by a collection of routines for the prediction and comparison
-of RNA secondary structures. These routines can be accessed through
-stand-alone programs, such as *RNAfold*, *RNAdistance* etc., which should
-be sufficient for most users. For those who wish to develop their own
-programs we provide *RNAlib*, a C-library that can be linked to your own
-code or even used in your scripts and pipelines through our :doc:`/wrappers`
-for :doc:`Python <api_python>` and Perl 5.
+#####################
+The ViennaRNA Package
+#####################
 
-The latest version of the package including source code and html
-versions of the documentation can be found at
-https://www.tbi.univie.ac.at/RNA and https://github.com/ViennaRNA/ViennaRNA.
+.. div:: sd-text-justify
+
+    .. only:: html
+
+        .. image:: gfx/vrna_logo_light.svg
+            :class: only-light
+            :height: 200px
+            :align: right
+
+        .. image:: gfx/vrna_logo_dark.svg
+            :class: only-dark
+            :height: 200px
+            :align: right
+
+    .. only:: latex
+
+        .. image:: gfx/vrna_logo_light.svg
+            :height: 200px
+            :align: center
+
+    .. rst-class:: font-weight-bold big-font
+
+        Predict, analyze, compare and design RNA secondary structures
+
+    The ViennaRNA Package offers a comprehensive collection of algorithms
+    dedicated to RNA secondary structures. **Physics based RNA secondary
+    structure prediction** is at the heart of the package. It allows for
+    the prediction of **stable structures** and **structural ensembles**,
+    to compute **thermodynamic probabilities**, such as for base-pairs,
+    to **compare alternative folds**, and to **design RNA sequences**
+    that preferentially fold into a particular structure.
+
+    For **individual analyses**, **automated workflows**, or the **development
+    of new methods**, our software provides both, ready-to-use :ref:`programs`
+    and an API for ``C``, ``Python`` and ``Perl`` (see :doc:`advanced_usage`).
+
+
+.. only:: html
+
+    .. grid:: 1 1 2 4
+        :gutter:  1 2 2 4
+
+        .. grid-item-card::
+            :img-top: _static/gfx/index_getting_started.svg
+            :text-align: justify
+
+            **Get Started**
+            ^^^
+            New to the ViennaRNA Package? Find **download
+            and install** instructions as well as steps
+            to **customize the builds** for your requirements
+            here.
+            +++
+
+            .. button-ref:: install
+                :ref-type:  doc
+                :color: primary
+                :align: center
+                :expand:
+                :outline:
+                :click-parent:
+                :tooltip: To the Installation Guide
+
+                To the Installation Guide
+
+
+        .. grid-item-card::
+            :img-top: _static/gfx/index_user_guide.svg
+            :text-align: justify
+
+            **User Guides and Tutorials**
+            ^^^
+            * :doc:`usage/programs`
+            * :doc:`usage/tutorials`
+            * :doc:`usage/io`
+            * :doc:`advanced_usage`
+            +++
+
+            .. button-ref:: user_guides
+                :ref-type:  doc
+                :color: primary
+                :align: center
+                :expand:
+                :outline:
+                :tooltip: To the User Guides and Tutorials
+
+                To the User Guides
+
+
+        .. grid-item-card::
+            :img-top: _static/gfx/index_api.svg
+            :text-align: justify
+
+            **API Reference**
+            ^^^
+            Want to learn more about specific ``RNAlib`` functions? The
+            reference guide contains a **detailed description** of the
+            ``RNAlib`` API.
+            +++
+
+            .. button-ref:: api
+                :ref-type:  doc
+                :color: primary
+                :align: center
+                :expand:
+                :outline:
+                :click-parent:
+                :tooltip: To the API reference
+
+                To the API reference
+
+        .. grid-item-card::
+            :img-top: _static/gfx/index_contribute.svg
+            :text-align: justify
+
+            **Contribute**
+            ^^^
+            Found a bug in our programs? Want to extend an
+            existing implementation? Our contributors guide
+            shows how to **improve the ViennaRNA Package**.
+            +++
+
+            .. button-ref:: contributors
+                :ref-type:  doc
+                :color: primary
+                :align: center
+                :expand:
+                :outline:
+                :click-parent:
+                :tooltip: To the Contributors Guide
+
+                To the Contributors Guide
+
+        .. grid-item-card::
+            :columns: 12
+            :text-align: justify
+            :class-item: sd-text-info denbi-survey
+
+            .. image:: gfx/Logo_deNBI_woBackground.svg
+              :height: 42px
+              :align: left
+              :alt: de.NBI logo
+              :target: https://www.denbi.de
+
+            **This is an approved de.NBI service.** Please help us improve by taking our
+            `short user survey <https://www.surveymonkey.de/r/denbi-service?sc=rbc&tool=viennarna>`_.
+
+
+.. raw:: latex
+
+    \part{Quickstart}
 
 .. toctree::
-   :caption: Installation
-   :maxdepth: 1
+    :maxdepth: 3
+    :caption: Get Started
+    :hidden:
 
-   install
-   configuration
+    install
 
-.. toctree::
-   :caption: Usage and Tutorials:
-   :maxdepth: 1
+.. raw:: latex
 
-   getting_started
-   manpages
-   using_rnalib
-   io
+    \part{User Guides and Tutorials}
 
 .. toctree::
-   :caption: RNAlib API Reference
-   :maxdepth: 1
+    :maxdepth: 3
+    :caption: Tutorials
+    :hidden:
 
-   api
-   wrappers
-   api_python
+    user_guides
+
+.. raw:: latex
+
+    \part{Advanced Usage}
 
 .. toctree::
-   :caption: Miscellaneous
-   :maxdepth: 1
+    :maxdepth: 3
+    :caption: Advanced User Guide
+    :hidden:
 
-   What's new <news>
-   changelog
-   bibliography
-   Citation <citing>
-   FAQ <faq>
-   Contributing <contributing>
-   license
+    advanced_usage
+    api
 
-Indices and tables
-------------------
+.. raw:: latex
 
-* :ref:`genindex`
-* :ref:`modindex`
-* :ref:`search`
+    \part{Miscellaneous}
 
-Contributors
-------------
+.. toctree::
+    :maxdepth: 3
+    :caption: Miscellaneous
+    :hidden:
 
-Over the past decades since the ViennaRNA Package first sprang to life as part
-of Ivo L. Hofackers PhD project, several authors contributed more and more
-algorithm implementations. In 2008, Ronny Lorenz took over the extensive task
-to harmonize and simplify the already existing implementations for the sake
-of easier feature addition. This eventually lead to version 2.0 of the ViennaRNA
-Package. Since then, he (re-)implemented a large portion of the currently existing
-library features, such as the new, generalized constraints framework, RNA folding
-grammar domain extensions, and the major part of the scripting language interface.
-
-Below is a list of most people who contributed larger parts of the implementations:
-
-* Daniel Wiegreffe (RNAturtle and RNApuzzler secondary structure layouts)
-* Andreas Gruber (first approach on RNALfold Z-score filtering)
-* Juraj Michalik (non-redundant Boltzmann sampling)
-* Gregor Entzian (neighbor, walk)
-* Mario Koestl (worked on SWIG interface and related unit testing)
-* Dominik Luntzer (pertubation fold)
-* Stefan Badelt (cofold evaluation, RNAdesign.pl, cofold findpath extensions)
-* Stefan Hammer (parts of SWIG interface and corresponding unit tests)
-* Ronny Lorenz (circfold, version 2.0, generic constraints, grammar extensions, and much more)
-* Hakim Tafer (RNAplex, RNAsnoop)
-* Ulrike Mueckstein (RNAup)
-* Stephan Bernhart (RNAcofold, RNAplfold, unpaired probabilities, alifold, and so many more)
-* Stefan Wuchty (RNAsubopt)
-* Ivo Hofacker, Peter Stadler, and Christoph Flamm (almost every implementation up to version 1.8.5)
-
-We also want to thank the following people:
-
-* Sebastian Bonhoeffer's implementation of partition function folding served as a precursor to our part_func.c
-* Manfred Tacker hacked constrained folding into fold.c for the first time
-* Martin Fekete made the first attempts at "alignment folding"
-* Andrea Tanzer and Martin Raden (Mann) for not stopping to report bugs found through comprehensive usage of our applications and RNAlib
-
-Thanks also to everyone else who helped testing and finding bugs, especially
-Christoph Flamm, Martijn Huynen, Baerbel Krakhofer, and many more.
+    What's new <news>
+    changelog
+    bibliography
+    Citation <citing>
+    FAQ <faq>
+    Contributing <contributors>
+    About <about>
+    license
 
