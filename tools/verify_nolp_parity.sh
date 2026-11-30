@@ -114,9 +114,9 @@ say "mixed: --noLP identical to upstream" \
 # comparison against upstream catches it; RNAeval below never would.
 
 # Self-consistency and lonely pairs, on the file the diagnosis used.
-W=$W python3 - <<'PY'
+W=$W EVAL=$NOCUDA/src/bin/RNAeval python3 - <<'PY'
 import os, re, subprocess
-W = os.environ["W"]; EVAL = os.path.expanduser("~/port27git/src/bin/RNAeval")
+W = os.environ["W"]; EVAL = os.environ["EVAL"]   # the oracle tree's own RNAeval
 L = open(W+"/u900.gpu").read().splitlines()
 seqs, strs, ens = [], [], []
 for k in range(0, len(L)-2, 3):
