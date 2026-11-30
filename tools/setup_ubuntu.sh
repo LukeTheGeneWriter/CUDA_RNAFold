@@ -235,7 +235,7 @@ fi
 
 # ------------------------------------------------------------------ 4. build
 say "Step 4: build"
-for t in src/libsvm-*.tar.gz src/dlib-*.tar.bz2; do
+for t in src/libsvm-*.tar.gz src/dlib-*.tar.gz src/dlib-*.tar.bz2; do   # dlib is .tar.gz from v2.8.0, .tar.bz2 before
   [ -f "$t" ] || continue
   d=src/$(basename "$t" | sed -e 's/\.tar\.gz$//' -e 's/\.tar\.bz2$//')
   [ -d "$d" ] || tar -xf "$t" -C src/ || die "could not unpack $t"

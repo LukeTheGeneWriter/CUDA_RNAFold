@@ -24,7 +24,7 @@ done
 rm -rf "$S"
 git clone -q --shared -b port27 "$HOME/port27git" "$S" || exit 2
 cd "$S" || exit 2
-tar -xjf src/dlib-*.tar.bz2 -C src/ 2>/dev/null
+tar -xf src/dlib-*.tar.* -C src/ 2>/dev/null   # .tar.gz from v2.8.0, .tar.bz2 before
 tar -xzf src/libsvm-*.tar.gz -C src/ 2>/dev/null
 echo "tree: $(git log --oneline -1)"
 ./autogen.sh > autogen.log 2>&1 || { tail -5 autogen.log; exit 2; }

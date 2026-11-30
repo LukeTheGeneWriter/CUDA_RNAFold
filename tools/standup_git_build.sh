@@ -48,7 +48,7 @@ done
 # The bundled third-party sources ship as tarballs in the tree and configure
 # refuses to proceed until they are unpacked. The release tarball ships them
 # already unpacked, so this step only exists for a git-tree build.
-for t in src/dlib-*.tar.bz2 src/libsvm-*.tar.gz; do
+for t in src/dlib-*.tar.gz src/dlib-*.tar.bz2 src/libsvm-*.tar.gz; do   # dlib is .tar.gz from v2.8.0, .tar.bz2 before
   [ -f "$t" ] || continue
   d=$(basename "$t" | sed -e 's/\.tar\.bz2$//' -e 's/\.tar\.gz$//')
   if [ ! -d "src/$d" ]; then
