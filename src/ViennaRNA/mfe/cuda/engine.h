@@ -289,6 +289,21 @@ size_t
 vrna_budget_held_total(void);
 
 
+/** @brief  Bytes this process may still allocate while leaving the host headroom (15 % of MemAvailable) free; SIZE_MAX = no limit */
+size_t
+vrna_budget_ram_room(void);
+
+
+/** @brief  Whether allocating @p extra more bytes goes over the RAM budget (1) or over what is free now less the headroom (2); 0 = fits */
+int
+vrna_budget_ram_over(size_t extra);
+
+
+/** @brief  The limit the sizing decisions work to: the lower of the RAM budget and RSS + vrna_budget_ram_room(); SIZE_MAX = none */
+size_t
+vrna_budget_ram_limit(void);
+
+
 /** @brief  This process's resident set now, in bytes (0 if unreadable) */
 size_t
 vrna_budget_rss(void);

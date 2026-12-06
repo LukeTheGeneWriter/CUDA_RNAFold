@@ -31,6 +31,7 @@
 #include <strings.h>
 #include <stdint.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "ViennaRNA/mfe/cuda/engine.h"
 
@@ -203,6 +204,66 @@ vrna_budget_host_available(void)
     return (size_t)atol(e) * (size_t)1048576;
 
   return budget_meminfo("MemAvailable");
+}
+
+
+/* The host headroom. The sizing decisions (backtrack workers, build pipeline, chunk width,
+ * in that order) also work to the host memory that is free now, less a share left for the
+ * rest of the machine:
+ *
+ *    room for new allocations = (1 - BUDGET_HOST_HEADROOM) x MemAvailable
+ *
+ * This is a soft limit: it adapts to the machine, it never raises a budget's ceiling, and
+ * an explicit per-consumer setting wins over it. See PORT_BUDGETS.md, 8.7. */
+#define BUDGET_HOST_HEADROOM  0.15
+
+
+size_t
+vrna_budget_ram_room(void)
+{
+  static struct timespec  at;
+  static size_t           room = SIZE_MAX;
+  static int              have = 0;
+  struct timespec         now;
+  size_t                  avail;
+
+  /* /proc/meminfo at most every 20 ms: admission asks once per record */
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  if (have && ((now.tv_sec - at.tv_sec) * 1000 + (now.tv_nsec - at.tv_nsec) / 1000000 < 20))
+    return room;
+
+  at    = now;
+  have  = 1;
+  avail = vrna_budget_host_available();
+  room  = (avail == 0) ? SIZE_MAX : (size_t)((1.0 - BUDGET_HOST_HEADROOM) * (double)avail);   /* unseen: no limit */
+  return room;
+}
+
+
+int
+vrna_budget_ram_over(size_t extra)
+{
+  const size_t cap = vrna_budget_ram();
+
+  if ((cap != SIZE_MAX) && (vrna_budget_rss() + extra > cap))
+    return 1;                 /* over the budget's ceiling */
+
+  return (extra > vrna_budget_ram_room()) ? 2 : 0;   /* over what is free now */
+}
+
+
+size_t
+vrna_budget_ram_limit(void)
+{
+  const size_t  cap   = vrna_budget_ram();
+  const size_t  room  = vrna_budget_ram_room();
+  size_t        soft;
+
+  if (room == SIZE_MAX)
+    return cap;
+
+  soft = vrna_budget_rss() + room;
+  return (soft < cap) ? soft : cap;
 }
 
 
@@ -414,7 +475,9 @@ vrna_budget_workers(int     want,
                     int     explicit_setting)
 {
   static int    said_want = -1, said_got = -1;
-  const size_t  cap = vrna_budget_ram();
+  const size_t  hard = vrna_budget_ram();
+  const size_t  cap  = vrna_budget_ram_limit();
+  const char    *what = (cap < hard) ? "host memory free now" : "RAM budget";
   size_t        need, room, per;
   int           got;
 
@@ -437,9 +500,9 @@ vrna_budget_workers(int     want,
   if (explicit_setting) {
     if (said_want != want) {
       said_want = want;
-      fprintf(stderr, "%-24s WARNING: RNA_BACKTRACK_THREADS=%d exceeds the RAM budget, which "
+      fprintf(stderr, "%-24s WARNING: RNA_BACKTRACK_THREADS=%d exceeds the %s, which "
                       "fits %d (%.0f MB each at %zu nt); the explicit setting wins\n",
-              "mfe/cuda/budget.c", want, got, (double)per / 1048576.0, max_length);
+              "mfe/cuda/budget.c", want, what, got, (double)per / 1048576.0, max_length);
     }
 
     return want;
@@ -449,8 +512,8 @@ vrna_budget_workers(int     want,
     said_want = want;
     said_got  = got;
     if (!vrna_cuda_quiet())
-      fprintf(stderr, "%-24s RAM budget: backtrack workers %d -> %d (%.0f MB each at %zu nt; "
-                      "%.0f MB of the %.0f MB budget already held)\n", "mfe/cuda/budget.c",
+      fprintf(stderr, "%-24s %s: backtrack workers %d -> %d (%.0f MB each at %zu nt; "
+                      "%.0f MB of %.0f MB already held)\n", "mfe/cuda/budget.c", what,
               want, got, (double)per / 1048576.0, max_length, (double)need / 1048576.0,
               (double)cap / 1048576.0);
   }

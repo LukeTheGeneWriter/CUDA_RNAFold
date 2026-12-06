@@ -323,6 +323,38 @@ answers equal the CPU's). Binding 28/28; refcheck 9/9 at `full`; `bt_pipeline_ch
 (negative controls bite). Zeroconf for B3 + B4 on a copy (`~/zcb4`, 2026-10-14): all 7 cases pass,
 including case 7 (CPU-only + Python).
 
+### 8.7 Self-sizing: the host headroom and the worker cap (2026-12-06)
+
+Found on the first 24-thread machine (Ryzen 9 5900X, 32 GB, RTX 3080 10 GB). RNAfold's default RAM
+budget is `full`, so no host-memory gate ran at all: chunks were sized by VRAM alone and the
+backtrack pool asked for (hardware threads - 1) workers at 5 L² bytes each. Two changes, both
+defaults, no new environment variable:
+
+1. **Host headroom** (`vrna_budget_ram_room()`, `_over()`, `_limit()` in `budget.c`). The four B3
+   gates now also work to `0.85 x MemAvailable`, read at most every 20 ms. The RAM budget stays a
+   ceiling on top; the lower of the two applies. Pool trimming between calls is still tied to an
+   explicit budget only, so the default path keeps its grow-only pool.
+2. **Worker cap**: `auto` is `min(records, hardware threads - CPU queue threads, 8)`.
+
+Worker saturation, wall seconds (peak host GB):
+
+| workers | 1 | 2 | 4 | 8 | 15 | 23 |
+|---|---|---|---|---|---|---|
+| 80 × 10000 nt | 53.9 (4.8) | 43.1 (5.3) | 38.7 (6.3) | 36.1 (8.2) | 36.3 (11.5) | |
+| 1000 × 3000 nt | 42.7 (4.7) | 32.9 (4.7) | 29.7 (4.8) | 27.9 (5.0) | | 28.5 (5.8) |
+
+| run | before | after |
+|---|---|---|
+| 200 × 10000 nt, peak host | 11.5 GB | 8.2 GB, same wall |
+| 30 × 20000 nt with 11.8 GB available | 9.2 GB | 7.5 GB: workers 3 → 2, wall 91 → 101 s |
+| 100 × 6000 nt, `RNA_HOST_AVAIL_MB=1500` | chunks of 41 | chunks of 20, workers 8 → 1 or 7, same output |
+| 100 × 6000 nt, `RNA_HOST_AVAIL_MB=300` | chunks of 41 | chunks of 1, same output |
+
+Output is identical to the previous build on twelve cells of the length × count grid, and walls
+are within 1 s on all of them. Open: the cap of 8 was measured on one machine; the compound model
+charges ~560 KB for a 100 nt record against ~330 KB measured, so very wide chunks of short records
+shed workers that would have fitted (65535 × 100 nt: 12.1 s against 11.3 s).
+
 ## 9. P3 scope: the backtrack pipeline inside `vrna_mfe_batch()` (2026-10-14)
 
 ### 9.1 Where it stands

@@ -1020,9 +1020,11 @@ callback_backtrack_bts(const vrna_fold_compound_t* vc,
  * logic.
  *   "0"          -> disabled, exactly the original serial loop.
  *   unset        -> "auto" (DEFAULT CHANGED 2026-08-30; was serial).
- *   "auto"       -> max(1, min(nfiles, hw_concurrency - cpu_queue_threads)).
+ *   "auto"       -> max(1, min(nfiles, hw_concurrency - cpu_queue_threads, 8)).
  *   "<N>"        -> exactly N threads, capped at nfiles.
  */
+#define BT_AUTO_WORKERS_MAX 8
+
 PRIVATE int
 backtrack_thread_count(const int nfiles, const int cpu_queue_threads) {
   static int        env_read = 0;
@@ -1043,6 +1045,10 @@ backtrack_thread_count(const int nfiles, const int cpu_queue_threads) {
     long hw = sysconf(_SC_NPROCESSORS_ONLN);
     if(hw < 1) hw = 1;
     n = (int)hw - cpu_queue_threads;
+    /* Past this many workers the backtrack gains no wall time, and each one still costs
+     * 5 L^2 bytes of host memory and a core. An explicit RNA_BACKTRACK_THREADS=<N> is not
+     * capped. See PORT_BUDGETS.md, 8.7. */
+    if(n > BT_AUTO_WORKERS_MAX) n = BT_AUTO_WORKERS_MAX;
   } else {
     n = atoi(v);
   }
@@ -1596,7 +1602,7 @@ backtrack_all(const int nfiles, vrna_fold_compound_t **VC,
   for(int H = 0; H < nfiles; H++)
     if((size_t)VC[H]->length > max_len) max_len = VC[H]->length;
   size_t need_now = 0;
-  if(vrna_budget_ram() != SIZE_MAX) {
+  if(vrna_budget_ram_limit() != SIZE_MAX) {
     size_t pool = 0;
     for(int t = 0; t < g_bt_pool_n; t++)
       pool += g_bt_pool[t].cells * sizeof(int) *

@@ -1796,7 +1796,7 @@ budget_fits_build_pipeline(struct record_data  **chunk,
                            struct options      *opt,
                            int                 explicit_on)
 {
-  const size_t  ram = vrna_budget_ram();
+  const size_t  ram = vrna_budget_ram_limit();   /* the budget, or what is free now */
   size_t        l1 = 0, l2 = 0, need;
   static int    said = -1;
   int           fits;
@@ -2265,23 +2265,27 @@ offer_into_chunk(struct record_data *record,
        * joins while the chunk fits at ONE backtrack worker and with no pipeline -- the
        * workers and the pipelines are given up first, where they are decided. */
       {
-        const size_t ram = vrna_budget_ram();
-
-        if ((ram != SIZE_MAX) && (gpu_chunk_n > 0)) {
+        if (gpu_chunk_n > 0) {
           const size_t lmax = (this_len > chunk_host_lmax) ? this_len : chunk_host_lmax;
-          /* measured (RSS) + this chunk's compounds, not yet built + one worker */
-          const size_t need = vrna_budget_rss() + chunk_host +
-                              vrna_budget_compound_bytes(this_len) +
-                              vrna_budget_worker_bytes(lmax, opt->md.circ);
+          /* on top of what is resident: this chunk's compounds, not yet built + one worker.
+           * Against the budget, and against what the host has free now (budget.c, headroom) */
+          const size_t extra = chunk_host + vrna_budget_compound_bytes(this_len) +
+                               vrna_budget_worker_bytes(lmax, opt->md.circ);
+          const int    over  = vrna_budget_ram_over(extra);
           static int   said = 0;
 
-          if (need > ram) {
+          if (over) {
             need_flush = 1;
             if ((!said) && (!vrna_cuda_quiet())) {
               said = 1;
-              fprintf(stderr, "%-24s RAM budget: chunks narrowed to fit %.0f MB (at one "
-                              "backtrack worker and no pipeline)\n", "bin/gpu_batch.c",
-                      (double)ram / 1048576.0);
+              if (over == 1)
+                fprintf(stderr, "%-24s RAM budget: chunks narrowed to fit %.0f MB (at one "
+                                "backtrack worker and no pipeline)\n", "bin/gpu_batch.c",
+                        (double)vrna_budget_ram() / 1048576.0);
+              else
+                fprintf(stderr, "%-24s host memory: chunks narrowed to the %.0f MB free now "
+                                "(at one backtrack worker and no pipeline)\n", "bin/gpu_batch.c",
+                        (double)vrna_budget_ram_room() / 1048576.0);
             }
           }
         }
@@ -2350,16 +2354,19 @@ offer_into_chunk(struct record_data *record,
       chunk_host  += vrna_budget_compound_bytes(this_len);
       if (this_len > chunk_host_lmax)
         chunk_host_lmax = this_len;
-      if ((gpu_chunk_n == 0) && (vrna_budget_ram() != SIZE_MAX)) {
-        /* one record alone over the RAM budget: warn, and fold it anyway (decision) */
+      if ((gpu_chunk_n == 0) && (vrna_budget_ram_limit() != SIZE_MAX)) {
+        /* one record alone over the RAM budget, or over what the host has free: warn, and
+         * fold it anyway (decision) */
         const size_t need = vrna_budget_rss() + chunk_host +
                             vrna_budget_worker_bytes(this_len, opt->md.circ);
+        const size_t lim  = vrna_budget_ram_limit();
         static int   warned = 0;
 
-        if ((need > vrna_budget_ram()) && (warned++ < 5))
+        if ((need > lim) && (warned++ < 5))
           fprintf(stderr, "%-24s WARNING: a %u nt record needs ~%.0f MB of host memory, over "
-                          "the RAM budget's %.0f MB; folding it anyway\n", "bin/gpu_batch.c",
-                  this_len, (double)need / 1048576.0, (double)vrna_budget_ram() / 1048576.0);
+                          "the %.0f MB %s; folding it anyway\n", "bin/gpu_batch.c",
+                  this_len, (double)need / 1048576.0, (double)lim / 1048576.0,
+                  (lim < vrna_budget_ram()) ? "the host has free" : "RAM budget");
       }
 
       gpu_chunk_len            = this_len;
