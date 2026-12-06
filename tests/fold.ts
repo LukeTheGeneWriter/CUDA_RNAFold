@@ -1,5 +1,7 @@
 #include <stdio.h>      /* printf, scanf, NULL */
 #include <stdlib.h>     /* malloc, free, rand */
+#include <string.h>
+#include <math.h>
 
 #include <ViennaRNA/fold_vars.h>
 #include <ViennaRNA/data_structures.h>
@@ -8,6 +10,9 @@
 #include <ViennaRNA/constraints/basic.h>
 #include <ViennaRNA/fold.h>
 #include <ViennaRNA/part_func.h>
+#include <ViennaRNA/fold_compound.h>
+#include <ViennaRNA/mfe/global.h>
+#include <ViennaRNA/eval/structures.h>
 
 #suite  MFE_Prediction
 
@@ -22,6 +27,48 @@
   float       en          = fold(seq1, structure);
   ck_assert(strcmp(str1, structure) == 0);
   free(structure);
+}
+
+#tcase  Salt_Correction
+
+#test test_vrna_mfe_salt_noLP
+{
+  /*
+   * With a salt correction and lonely pairs excluded, the backtracked structure
+   * must have the minimum free energy, for a single sequence and an alignment.
+   */
+  const char            *seq =
+    "GGAUCACAGUCUACACUGCUCACUCCAACCCCGGCCCCUGAGUCCGAGGAGAGGGUGCUUCAGAGUAUGUAUACCACUGG";
+  const char            *ali[3] = {
+    seq, seq, NULL
+  };
+  char                  *structure, *ali_structure;
+  float                 mfe, ali_mfe;
+  vrna_md_t             md;
+  vrna_fold_compound_t  *fc;
+
+  vrna_md_set_default(&md);
+  md.noLP = 1;
+  md.salt = 0.2;
+
+  structure     = (char *)vrna_alloc(sizeof(char) * (strlen(seq) + 1));
+  ali_structure = (char *)vrna_alloc(sizeof(char) * (strlen(seq) + 1));
+
+  fc  = vrna_fold_compound(seq, &md, VRNA_OPTION_DEFAULT);
+  mfe = vrna_mfe(fc, structure);
+  ck_assert(strchr(structure, '(') != NULL);
+  ck_assert_int_eq((int)roundf(100. * vrna_eval_structure(fc, structure)),
+                   (int)roundf(100. * mfe));
+  vrna_fold_compound_free(fc);
+
+  fc      = vrna_fold_compound_comparative(ali, &md, VRNA_OPTION_DEFAULT);
+  ali_mfe = vrna_mfe(fc, ali_structure);
+  ck_assert_str_eq(ali_structure, structure);
+  ck_assert_int_eq((int)roundf(100. * ali_mfe), (int)roundf(100. * mfe));
+  vrna_fold_compound_free(fc);
+
+  free(structure);
+  free(ali_structure);
 }
 
 #suite  Partition_Function
