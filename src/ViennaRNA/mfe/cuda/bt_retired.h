@@ -58,7 +58,8 @@ void  rnafold_retired_fetch_my_c_w(const rnafold_retired_t *r, int *dst,
                                    const size_t tri_lo, const size_t cells, const int w);
 void  rnafold_retired_fetch_fml_w(const rnafold_retired_t *r, int *dst,
                                   const size_t tri_lo, const size_t cells,
-                                  const int H, const int w);
+                                  const int H, const int w,
+                                  short **stage, size_t *stage_n);
 void  rnafold_retired_fetch_fm2_w(const rnafold_retired_t *r, int *dst,
                                   const size_t tri_lo, const size_t cells, const int w);
 

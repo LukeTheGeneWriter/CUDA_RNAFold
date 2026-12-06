@@ -367,7 +367,10 @@ fetch_my_c_one(int* dst, const size_t tri_lo, const size_t cells);
 extern "C" {
 #endif
 void  fetch_my_c_one_w(int* dst, const size_t tri_lo, const size_t cells, const int w);
-void  fetch_fML_one_Hw(int* dst, const size_t tri_lo, const size_t cells, const int H, const int w);
+/* `stage`/`stage_n`: the caller's int16 staging buffer and its capacity in cells, grown here
+ * on demand and freed by the caller; NULL makes the fetch allocate and free its own. */
+void  fetch_fML_one_Hw(int* dst, const size_t tri_lo, const size_t cells, const int H, const int w,
+                       short** stage, size_t* stage_n);
 void  fetch_fm2_one_w(int *dst, const size_t tri_lo, const size_t cells, const int w);
 #ifdef __cplusplus
 }

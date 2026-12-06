@@ -1911,12 +1911,25 @@ typedef void (*fml_d2h_t)(void*, const void*, const size_t, const int);
 static void
 fml_fetch_decode(int* dst, const size_t tri_lo, const size_t cells, const int H, const int w,
                  const int* j32, const short* j16, const int* fb, const size_t* boff,
-                 fml_d2h_t d2h) {
+                 fml_d2h_t d2h, short** stage, size_t* stage_n) {
   if(!j16) { d2h(dst, &j32[tri_lo], cells*sizeof(int), w); return; }
 
-  static __thread short*  h16  = NULL;
-  static __thread size_t  h16n = 0;
-  if(h16n < cells) { free(h16); h16 = (short*)malloc(cells*sizeof(short)); h16n = cells; }
+  // Staging for the int16 triangle. It belongs to the CALLER: the backtrack pool passes its
+  // worker's own buffer (mfe_cuda.c, bt_scratch_t), which lives and is freed with that
+  // worker's c/fML scratch. With no caller buffer (`stage` NULL, the bulk fetch) it is
+  // allocated and freed here. It used to be a `__thread` pointer, which leaked one
+  // L^2-byte buffer per worker per chunk because the workers are created per chunk:
+  // 1.4 GB per chunk with 15 workers at 10000 nt.
+  short* own = NULL;
+  if(!stage) { stage = &own; stage_n = NULL; }
+  if(!*stage || !stage_n || *stage_n < cells) {
+    free(*stage);
+    if(stage_n) *stage_n = 0;
+    *stage = (short*)malloc(cells*sizeof(short));
+    if(!*stage) { fprintf(stderr, "%-24s fML fetch: allocation of %zu shorts failed\n", __FILE__, cells); exit(EXIT_FAILURE); }
+    if(stage_n) *stage_n = cells;
+  }
+  short* const h16 = *stage;
 
   d2h(h16, &j16[tri_lo], cells*sizeof(short), w);
 
@@ -1970,28 +1983,30 @@ fml_fetch_decode(int* dst, const size_t tri_lo, const size_t cells, const int H,
       }
     }
   }
-  free(hb); free(colb);
+  free(hb); free(colb); free(own);
 }
 
 extern "C" /*PUBLIC*/ void
-fetch_fML_one_Hw(int* dst, const size_t tri_lo, const size_t cells, const int H, const int w) {
+fetch_fML_one_Hw(int* dst, const size_t tri_lo, const size_t cells, const int H, const int w,
+                 short** stage, size_t* stage_n) {
   fml_fetch_decode(dst, tri_lo, cells, H, w, d_fml_j,
                    rnafold_fml_int16() ? d_fml_j16 : NULL, d_fml_b, d_base_off_H,
-                   rnafold_d2h_w);
+                   rnafold_d2h_w, stage, stage_n);
 }
 
 extern "C" void
 rnafold_retired_fetch_fml_w(const rnafold_retired_t *r, int *dst,
                             const size_t tri_lo, const size_t cells,
-                            const int H, const int w) {
+                            const int H, const int w,
+                            short** stage, size_t* stage_n) {
   assert(r && (r->d_fml_j || r->d_fml_j16) && (tri_lo + cells <= r->cells) && (H < r->nslots));
   fml_fetch_decode(dst, tri_lo, cells, H, w, r->d_fml_j, r->d_fml_j16, r->d_fml_b,
-                   r->d_base_off_H, rnafold_d2h_nb_w);
+                   r->d_base_off_H, rnafold_d2h_nb_w, stage, stage_n);
 }
 
 extern "C" /*PUBLIC*/ void
 fetch_fML_one_H(int* dst, const size_t tri_lo, const size_t cells, const int H) {
-  fetch_fML_one_Hw(dst, tri_lo, cells, H, -1);
+  fetch_fML_one_Hw(dst, tri_lo, cells, H, -1, NULL, NULL);
 }
 
 extern "C" /*PUBLIC*/ void

@@ -1081,6 +1081,12 @@ typedef struct {
    * per WORKER would cost as much host RAM again as c and fML together. */
   int    *fM2;
   size_t  cells;   /* capacity, in ints, of each of the above */
+  /* The int16 fML fetch's staging triangle (fml_fetch_decode). Owned here so it is
+   * allocated once per worker, not once per worker THREAD -- the threads are created
+   * per chunk -- and so the RAM-budget trim releases it with the rest. Grown by the
+   * fetch on first use; stays NULL when fML is int32 on the device. */
+  short  *fml16;
+  size_t  fml16_cells;
   int     pin_c, pin_fML, pin_fM2;  /* which of the three are pinned (else malloc) */
   int     w;       /* T2a: this worker's copy stream */
   double  fetch_s; /* per-worker, so the timer needs no lock */
@@ -1093,8 +1099,10 @@ bt_scratch_free(bt_scratch_t *sc) {
   rnafold_pinned_ints_free(sc->c,   sc->pin_c);
   rnafold_pinned_ints_free(sc->fML, sc->pin_fML);
   rnafold_pinned_ints_free(sc->fM2, sc->pin_fM2);
+  free(sc->fml16);
   sc->c = sc->fML = sc->fM2 = NULL;
-  sc->cells = 0;
+  sc->fml16 = NULL;
+  sc->cells = sc->fml16_cells = 0;
 }
 
 PRIVATE void
@@ -1269,7 +1277,8 @@ backtrack_fetch_slot(backtrack_pool_args_t *a, const int idx, const int slot, bt
       exit(EXIT_FAILURE);
     }
     rnafold_retired_fetch_my_c_w(a->ret, sc->c,   lo, cells, sc->w);
-    rnafold_retired_fetch_fml_w(a->ret,  sc->fML, lo, cells, slot, sc->w);
+    rnafold_retired_fetch_fml_w(a->ret,  sc->fML, lo, cells, slot, sc->w,
+                                &sc->fml16, &sc->fml16_cells);
     if(vc->params->model_details.circ)
       rnafold_retired_fetch_fm2_w(a->ret, sc->fM2, lo, cells, sc->w);
   } else {
@@ -1277,7 +1286,7 @@ backtrack_fetch_slot(backtrack_pool_args_t *a, const int idx, const int slot, bt
   // _H, not the bare form: the int16 path needs the record index to find its
   // baselines. Widening happens here, at the device boundary -- the host's fML
   // is int32 and every consumer of it expects that.
-  fetch_fML_one_Hw(sc->fML, lo, cells, slot, sc->w);
+  fetch_fML_one_Hw(sc->fML, lo, cells, slot, sc->w, &sc->fml16, &sc->fml16_cells);
   /* CIRCULAR: the third triangle. Same slice, same offsets -- fM2_real shares
    * c/fML's layout exactly, which is why the device store needed no new
    * indexing. */
@@ -1668,6 +1677,24 @@ backtrack_all(const int nfiles, vrna_fold_compound_t **VC,
   g_bt_busy_ws  = busy_worker_s;
   g_bt_threads  = n_bt_threads;
   /* the pool is kept: see bt_pool_get() */
+  /* RNA_FML_STAGE_NEGCTL=1 (tools/coverage/host_mem_check.sh): forget each worker's int16
+   * staging buffer without freeing it. That is one lost buffer per worker per chunk, which
+   * is what the per-thread buffer did before it moved into the pool; the bar must go red. */
+  {
+    static int negctl = -1;
+    if(negctl < 0) {
+      const char *e = getenv("RNA_FML_STAGE_NEGCTL");
+      negctl = (e && (atoi(e) == 1));
+      if(negctl)
+        fprintf(stderr, "%-24s RNA_FML_STAGE_NEGCTL=1: the int16 fML staging buffers are "
+                        "leaked at every chunk\n", __FILE__);
+    }
+    if(negctl)
+      for(int t=0; t<n_bt_threads; t++) {
+        pool[t].fml16       = NULL;
+        pool[t].fml16_cells = 0;
+      }
+  }
   const double bt_phase_s = rnafold_now_seconds() - t_bt;
   double fetch_this_chunk = (busy_worker_s > 0.0)
                           ? bt_phase_s * (fetch_worker_s / busy_worker_s)
