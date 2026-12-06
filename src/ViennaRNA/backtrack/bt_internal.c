@@ -159,7 +159,7 @@ bt_stacked_pairs(vrna_fold_compound_t *fc,
                    rtype[vrna_get_ptype(idx[q] + p, ptype)];
 
           /* regular stack */
-          *en -= P->stack[type][type_2];
+          *en -= vrna_en_stack(type, type_2, P);
 
           break;
 
@@ -167,7 +167,7 @@ bt_stacked_pairs(vrna_fold_compound_t *fc,
           for (s = 0; s < n_seq; s++) {
             type    = vrna_get_ptype_md(SS[s][i], SS[s][j], md);
             type_2  = vrna_get_ptype_md(SS[s][q], SS[s][p], md);
-            *en     -= P->stack[type][type_2];
+            *en     -= vrna_en_stack(type, type_2, P);
           }
 
           *en += (sliding_window) ? fc->pscore_local[i][j - i] : fc->pscore[ij];

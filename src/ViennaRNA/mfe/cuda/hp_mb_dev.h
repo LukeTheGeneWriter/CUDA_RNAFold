@@ -35,8 +35,9 @@ struct cuda_param2_s {
   char  Hexaloops[1801];
   //noLP (--noLP) only, appended last so no offset above it moves -- same
   //discipline as int_loop.cu's salt fields. Needed by stack_row_kernel for
-  //upstream's vrna_eval_stack(): P->stack[type][type_2].
+  //upstream's vrna_eval_stack(): P->stack[type][type_2] + P->SaltStack.
   int   stack[NBPAIRS+1][NBPAIRS+1];
+  int   SaltStack;
   // RNA_HP_TABLE (default ON, 2026-09-30), appended last for the same reason.
   // hp_len[size] = the hairpin's length term, built ON THE HOST in double from
   // upstream's own expression, one entry per size up to the batch's longest record.

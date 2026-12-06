@@ -313,6 +313,7 @@ void rnafold_param2_fill(cuda_param2_t *H, const vrna_param_t *P){
   memcpy(H->Hexaloop_E,  P->Hexaloop_E,  40*sizeof(int));
   memcpy(H->Hexaloops,   P->Hexaloops,   1801*sizeof(char));
   memcpy(H->stack,       P->stack,       (NBPAIRS+1)*(NBPAIRS+1)*sizeof(int));
+  H->SaltStack = P->SaltStack;
   H->hp_len     = NULL;   // attached by init_gpu3() once the batch length is known
 }
 
@@ -1216,14 +1217,10 @@ fml_scan_i(const int nfiles, const int i, const int turn,
 //     RAW type and fixes up the result. Same two operations, different order,
 //     different answer.
 //
-//  2. NO SALT CORRECTION. vrna_E_internal() adds P->SaltStack for its stack
-//     case (and this fork's IntLoop_X mirrors that at interior_loopx.h:132),
-//     but eval_stack() does NOT -- it returns P->stack[type][type_2] plus soft
-//     constraints only. So reusing the interior-loop stack path here would be
-//     wrong by SaltStack at every non-default salt, and the existing salt bar
-//     could never catch it because noLP is declined. (That asymmetry looks like
-//     an upstream inconsistency and is worth reporting; we reproduce it,
-//     because byte-identity with upstream is the bar.)
+//  2. THE STACK ENERGY INCLUDES THE SALT CORRECTION, as vrna_eval_stack() does:
+//     P->stack[type][type_2] + P->SaltStack (eval/eval_internal.c, en_stack()).
+//     The host backtrack (backtrack/bt_internal.c, bt_stacked_pairs()) subtracts
+//     the same sum.
 //
 // The hard-constraint half of vrna_eval_stack() is hc->eval_int(i,j,i+1,j-1),
 // whose inner-pair term is exactly VRNA_CONSTRAINT_CONTEXT_INT_LOOP_ENC --
@@ -1266,7 +1263,7 @@ stack_row_cell(const int nfiles, const int i_row, const int turn,
       const int t2 = P->rtype[t_in];
       assert(t_out >= 0 && t_out <= NBPAIRS);
       assert(t2    >= 0 && t2    <= NBPAIRS);
-      e = P->stack[t_out][t2];
+      e = P->stack[t_out][t2] + P->SaltStack;
     }
   }
   energy_stack_row[row_off_H[H]+j] = e;
