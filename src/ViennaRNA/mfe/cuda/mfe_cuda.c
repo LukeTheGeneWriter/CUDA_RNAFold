@@ -1677,24 +1677,6 @@ backtrack_all(const int nfiles, vrna_fold_compound_t **VC,
   g_bt_busy_ws  = busy_worker_s;
   g_bt_threads  = n_bt_threads;
   /* the pool is kept: see bt_pool_get() */
-  /* RNA_FML_STAGE_NEGCTL=1 (tools/coverage/host_mem_check.sh): forget each worker's int16
-   * staging buffer without freeing it. That is one lost buffer per worker per chunk, which
-   * is what the per-thread buffer did before it moved into the pool; the bar must go red. */
-  {
-    static int negctl = -1;
-    if(negctl < 0) {
-      const char *e = getenv("RNA_FML_STAGE_NEGCTL");
-      negctl = (e && (atoi(e) == 1));
-      if(negctl)
-        fprintf(stderr, "%-24s RNA_FML_STAGE_NEGCTL=1: the int16 fML staging buffers are "
-                        "leaked at every chunk\n", __FILE__);
-    }
-    if(negctl)
-      for(int t=0; t<n_bt_threads; t++) {
-        pool[t].fml16       = NULL;
-        pool[t].fml16_cells = 0;
-      }
-  }
   const double bt_phase_s = rnafold_now_seconds() - t_bt;
   double fetch_this_chunk = (busy_worker_s > 0.0)
                           ? bt_phase_s * (fetch_worker_s / busy_worker_s)

@@ -24,6 +24,6 @@ echo "== gpu_cli 4/8/16/32"; bash $TL/verify_gpu_cli.sh $TREE 8 4 8 16 32 > $O/g
 echo "== binding suite"; ( cd $ROOT/tests/python && PYTHONPATH=$TREE/interfaces/Python python3 -m pytest -q -p no:cacheprovider test_RNA-cuda.py > $O/binding.log 2>&1 ); echo "rc $?"; tail -1 $O/binding.log
 echo "== backtrack pipeline"; TREE=$TREE W=$O/bt bash $D/bt_pipeline_check.sh > $O/bt.log 2>&1; echo "rc $?"; grep "FAILURES" $O/bt.log
 echo "== output files"; TREE=$TREE W=$O/of bash $D/outfile_check.sh > $O/outfile.log 2>&1; echo "rc $?"; grep "FAILURES" $O/outfile.log
-echo "== host memory"; TREE=$TREE W=$O/hm bash $D/host_mem_check.sh > $O/hostmem.log 2>&1; echo "rc $?"; grep "FAILURES" $O/hostmem.log
+echo "== host memory"; TREE=$TREE NEG_TREE=${NEG_TREE:-} W=$O/hm bash $D/host_mem_check.sh > $O/hostmem.log 2>&1; echo "rc $?"; grep "FAILURES\|NOT RUN" $O/hostmem.log
 echo "== knob arms"; for a in C_mixed extreme "F_lite 64"; do RNAFOLD=$TREE/src/bin/RNAfold bash $D/knobarms.sh $a; done
 echo "== noLP"; bash $TL/verify_nolp_parity.sh $TREE $NOCUDA > $O/nolp.log 2>&1; echo "rc $?"; tail -1 $O/nolp.log

@@ -32,7 +32,6 @@ Most of these announce themselves on stderr when set. A variable that has been
 | `RNA_MD_SPARSE_NEGCTL=1` | drops the scan term from the sparse md |
 | `RNA_INT_LOOP_LYNGSO_NEGCTL=1` / `=2` | drops the Lyngsø carry / the e-ring writes |
 | `RNA_BT_PIPELINE_NEGCTL=1` | zeroes the retained c triangle before the backtrack fetch |
-| `RNA_FML_STAGE_NEGCTL=1` | leaks every backtrack worker's int16 fML staging buffer at each chunk (`tools/coverage/host_mem_check.sh`) |
 
 ## Tracing and timing (T2)
 
