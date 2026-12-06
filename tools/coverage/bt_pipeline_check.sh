@@ -46,10 +46,17 @@ run gquad          $T/C_mixed.fa 1 RNA_GPU_CHUNK_CELLS=2000000 -- -g
 run salt           $T/C_mixed.fa 1 RNA_GPU_CHUNK_CELLS=2000000 -- --salt=0.2
 run jobs4          $T/C_mixed.fa 1 RNA_GPU_CHUNK_CELLS=2000000 -- -j4
 run hetero_j4      $T/A_longseq_smallbatch.fa 1 RNA_GPU_CHUNK_CELLS=20000000 RNA_CPU_SLICE=auto -- -j4
+# Refusal: --unordered has no ostream to keep the order, so the backtracks must stay sequential,
+# say so, trace nothing beside a sweep, and still give the CPU route's records. --unordered needs
+# -j; without it RNAfold exits in the option parser and this hashed empty output.
+RNA_BT_PIPELINE=1 RNA_GPU_CHUNK_CELLS=2000000 $R --noPS -j4 --unordered < $T/C_mixed.fa > un.out 2> un.err; ur=$?
+u=$(sort un.out | sha1sum | cut -c1-8); uc=$(sort mixed_cap.cpu | sha1sum | cut -c1-8)
+uv=PASS
+{ [ $ur -eq 0 ] && [ -s un.out ] && [ "$u" = "$uc" ] && grep -q "backtracks stay sequential" un.err \
+  && grep -q "backtrack pipeline:.* 0 traced beside" un.err; } || { uv=FAIL; bad=$((bad+1)); }
+printf "%-16s rc %s, %s bytes, sorted %s cpu %s, %s [%s]\n" unordered_refusal $ur $(stat -c %s un.out) $u $uc \
+       "$(grep -q "backtracks stay sequential" un.err && echo "refusal announced" || echo "NO refusal line")" $uv
 echo "FAILURES: $bad"
-echo "--- refusal check (--unordered must stay sequential and still be right)"
-RNA_BT_PIPELINE=1 RNA_GPU_CHUNK_CELLS=2000000 $R --noPS --unordered < $T/C_mixed.fa 2> un.err | sort | sha1sum | cut -c1-8; sort mixed_cap.cpu | sha1sum | cut -c1-8
-grep -h "stay sequential\|backtrack pipeline:" un.err
 echo "--- cap_multichunk chunk spans (bt_t1 after exit = traced beside the next sweep)"
 cat cap_multichunk.csv.chunks.csv
 grep -h "backtrack pipeline:\|build pipeline:" cap_multichunk.on.err hetero_j4.on.err
