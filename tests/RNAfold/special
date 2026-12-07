@@ -2,7 +2,7 @@
 #
 # Testing RNAfold (special features)
 
-echo 1..21 # Number of tests to be executed.
+echo 1..22 # Number of tests to be executed.
 
 RETURN=0
 
@@ -111,6 +111,20 @@ do
   if [ "x${diff}" != "x" ]; then break; fi
 done
 if [ "x${diff}" != "x" ]; then failed "$testname"; echo -e "$diff"; else passed "$testname"; fi
+
+# Test structure plots with parallel input processing
+# Here, the plots written with several threads must be the same as those written with a single thread
+testname="Structure plots (parallel input processing)"
+mkdir rnafold_plot_serial rnafold_plot_parallel
+rnafold=$(command -v RNAfold)
+case "${rnafold}" in /*) ;; *) rnafold="$(pwd)/${rnafold}" ;; esac
+awk 'BEGIN { srand(1); for (i = 0; i < 2000; i++) { s = ""; for (k = 0; k < 60; k++) s = s substr("ACGU", 1 + int(rand() * 4), 1); print s } }' > rnafold_plot_test.seq
+(cd rnafold_plot_serial && ${rnafold} --auto-id -j1 < ../rnafold_plot_test.seq > /dev/null 2>&1)
+(cd rnafold_plot_parallel && ${rnafold} --auto-id -j4 < ../rnafold_plot_test.seq > /dev/null 2>&1)
+status=$?
+diff=$(${DIFF} -r -q -I CreationDate -I Creator rnafold_plot_serial rnafold_plot_parallel | head -n 5)
+if [ "x${status}" != "x0" ] || [ "x${diff}" != "x" ] ; then failed "$testname"; echo "exit status ${status}"; echo -e "$diff"; else passed "$testname"; fi
+rm -r rnafold_plot_serial rnafold_plot_parallel rnafold_plot_test.seq
 
 # clean up
 rm rnafold_special.fold

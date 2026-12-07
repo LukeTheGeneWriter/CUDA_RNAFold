@@ -280,17 +280,17 @@ postscript_layout(vrna_fold_compound_t  *fc,
   aux_data.md = md;
   vrna_plot_layout_t  *layout;
 
-  layout = vrna_plot_layout(structure, opt->plot_layout);
-
-  THREADSAFE_FILE_OUTPUT(
+  /* the layout algorithms are not thread-safe, compute the layout within the lock */
+  THREADSAFE_FILE_OUTPUT(({
+    layout = vrna_plot_layout(structure, opt->plot_layout);
     vrna_plot_structure(filename_plot,
                         orig_sequence,
                         structure,
                         VRNA_FILE_FORMAT_PLOT_DEFAULT,
                         layout,
-                        &aux_data));
-
-  vrna_plot_layout_free(layout);
+                        &aux_data);
+    vrna_plot_layout_free(layout);
+  }));
   free(annotation);
   free(filename_plot);
 }
@@ -330,17 +330,17 @@ ImFeelingLucky(vrna_fold_compound_t *fc,
     aux_data.md = md;
     vrna_plot_layout_t  *layout;
 
-    layout = vrna_plot_layout(s, rna_plot_type);
-
-    THREADSAFE_FILE_OUTPUT(
+    /* the layout algorithms are not thread-safe, compute the layout within the lock */
+    THREADSAFE_FILE_OUTPUT(({
+      layout = vrna_plot_layout(s, rna_plot_type);
       vrna_plot_structure(filename_plot,
                           orig_sequence,
                           s,
                           VRNA_FILE_FORMAT_PLOT_DEFAULT,
                           layout,
-                          &aux_data));
-
-    vrna_plot_layout_free(layout);
+                          &aux_data);
+      vrna_plot_layout_free(layout);
+    }));
   }
 
   free(s);
