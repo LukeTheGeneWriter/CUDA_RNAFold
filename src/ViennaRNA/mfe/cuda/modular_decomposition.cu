@@ -1914,12 +1914,9 @@ fml_fetch_decode(int* dst, const size_t tri_lo, const size_t cells, const int H,
                  fml_d2h_t d2h, short** stage, size_t* stage_n) {
   if(!j16) { d2h(dst, &j32[tri_lo], cells*sizeof(int), w); return; }
 
-  // Staging for the int16 triangle. It belongs to the CALLER: the backtrack pool passes its
-  // worker's own buffer (mfe_cuda.c, bt_scratch_t), which lives and is freed with that
-  // worker's c/fML scratch. With no caller buffer (`stage` NULL, the bulk fetch) it is
-  // allocated and freed here. It used to be a `__thread` pointer, which leaked one
-  // L^2-byte buffer per worker per chunk because the workers are created per chunk:
-  // 1.4 GB per chunk with 15 workers at 10000 nt.
+  /* The staging buffer for the int16 triangle belongs to the caller: a backtrack worker
+   * passes the buffer of its own scratch (mfe_cuda.c, bt_scratch_t). Without a caller
+   * buffer (stage == NULL) it is allocated and freed here. */
   short* own = NULL;
   if(!stage) { stage = &own; stage_n = NULL; }
   if(!*stage || !stage_n || *stage_n < cells) {

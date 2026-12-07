@@ -355,6 +355,20 @@ are within 1 s on all of them. Open: the cap of 8 was measured on one machine; t
 charges ~560 KB for a 100 nt record against ~330 KB measured, so very wide chunks of short records
 shed workers that would have fitted (65535 × 100 nt: 12.1 s against 11.3 s).
 
+### 8.8 The int16 staging buffer belongs to the worker's scratch (2026-12-06)
+
+The int16 fML fetch decodes through a staging triangle of L^2/2 shorts. It used to be a `__thread` pointer in
+`fml_fetch_decode`. The backtrack workers are threads created per chunk, so every chunk left one buffer per worker
+behind: 1.4 GB per chunk with 15 workers at 10000 nt, and a run of many chunks grew until the host ran out.
+The buffer is now a member of `bt_scratch_t` (`fml16`, `fml16_cells`), passed down to the fetch, grown on first use,
+reused for every later record of any length, and freed with the scratch. The bulk fetch passes no buffer and
+allocates and frees its own.
+
+Measured on the RTX 3080 host (32 GB): peak host memory is flat in the number of chunks (200 x 10000 nt 11.5 GB,
+600 x 6000 nt 8.6 GB, 30 x 20000 nt 9.2 GB), output unchanged on 9 cells. The standing check is
+`tools/coverage/host_mem_check.sh`: 7 chunks against 28 chunks grow by 46 to 51 MB, where the parent build grows
+by 451 to 463 MB.
+
 ## 9. P3 scope: the backtrack pipeline inside `vrna_mfe_batch()` (2026-10-14)
 
 ### 9.1 Where it stands

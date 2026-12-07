@@ -1087,10 +1087,9 @@ typedef struct {
    * per WORKER would cost as much host RAM again as c and fML together. */
   int    *fM2;
   size_t  cells;   /* capacity, in ints, of each of the above */
-  /* The int16 fML fetch's staging triangle (fml_fetch_decode). Owned here so it is
-   * allocated once per worker, not once per worker THREAD -- the threads are created
-   * per chunk -- and so the RAM-budget trim releases it with the rest. Grown by the
-   * fetch on first use; stays NULL when fML is int32 on the device. */
+  /* The staging triangle of the int16 fML fetch (fml_fetch_decode). One per worker,
+   * grown by the fetch on first use and released with the rest of the scratch;
+   * NULL while fML is int32 on the device. */
   short  *fml16;
   size_t  fml16_cells;
   int     pin_c, pin_fML, pin_fM2;  /* which of the three are pinned (else malloc) */
