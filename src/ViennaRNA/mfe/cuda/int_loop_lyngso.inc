@@ -528,7 +528,7 @@ ly_check_kernel(const int nfiles, const int i, const int length,
   if (m >= size_off_H[nfiles]) return;
   const int    H = flatten_index_to_H(m, size_off_H, nfiles);
   const size_t local = m - size_off_H[H];
-  const int    j = (int)local + i + turn + 1 + (int)size_off_H[nfiles + 1];   /* int_loop_cell.inc's j */
+  const int    j = (int)local + i + turn + 1;   /* int_loop_cell.inc's j */
   const size_t o = row_off_H[H];
   const unsigned int* hc_H = &hccc[hc_off_H[H]];
   const int dense = energy_min[o + j];

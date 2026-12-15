@@ -23,7 +23,7 @@ load_my_c_cell(const int nfiles, const int i_row, /*const int turn,*/ const int 
   // folding silently wrong.
   const int i = i_H[H];
   assert(i == i_row);
-  const long long j  = mj + i+turn+1 + (int)size_off_H[nfiles + 1];
+  const long long j  = mj + i+turn+1;
 
   const long long ij = Indx(i,j);
   // Staggered_Row_Batching Phase 6d: bound the check by THIS H's own triangle

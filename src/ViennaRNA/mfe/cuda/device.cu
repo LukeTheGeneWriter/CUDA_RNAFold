@@ -870,12 +870,10 @@ rt_check(const cudaError_t rc, const char *what)
   }
 }
 
-/* One row slot: nfiles + 1 cumulative offsets, then ONE MORE entry -- the slot's
- * COLUMN SHIFT (blocked md stage 3a.2, docs/archive/PORT_MD_BLOCKING_DRIVER.md 3.2). Every kernel
- * that turns a flat index into a column adds slot[nfiles+1], so a table describing
- * only columns [jlo, jhi] of a row needs no other change anywhere. A row's own slots
- * carry 0 (the memset below), so whole rows are what they always were. */
-#define RT_STRIDE(n) ((size_t)(n) + 2)
+/* One row slot: nfiles + 1 cumulative offsets. (Until cleanup D4 a slot carried one more
+ * entry, a column shift for the md tile path's column blocks; it was always 0 on whole
+ * rows, and every kernel's read of it went with the tile path.) */
+#define RT_STRIDE(n) ((size_t)(n) + 1)
 
 static size_t *g_rt_size_h = NULL, *g_rt_side_h = NULL;   /* host, pinned */
 static int    *g_rt_ih_h   = NULL;

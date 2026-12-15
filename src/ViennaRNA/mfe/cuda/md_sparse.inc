@@ -534,7 +534,7 @@ md_sparse_selftest_kernel(const int nfiles, const int turn, const int mlbase, co
   int S = INF;                             /* DMLi(i, j-1), the scan carry */
 
   for (long long x = 0; x < width; x++) {
-    const int j = (int)x + i + 2*(turn+1) + 1;      /* md_cell's j, no column shift (refused) */
+    const int j = (int)x + i + 2*(turn+1) + 1;      /* md_cell's j */
     const int dense = dml[o + j];
     const int n = sp_len[o + j];
     int best = INF;
