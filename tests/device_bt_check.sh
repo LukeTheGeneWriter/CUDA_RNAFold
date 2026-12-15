@@ -10,7 +10,7 @@
 #   2. refusal arms: each option REFUSED with its reason and identical to the host, or
 #      routed to the host before any sweep (said so -- that arm then proves less).
 #   3. the NEGCTL bites (structures change, energies do not; verify + NEGCTL exits non-zero),
-#      an unrecognised value is IGNORED, and unset prints nothing new.
+#      an unrecognised value is IGNORED, =0 prints nothing and sweeps, and unset prints nothing new.
 #
 # usage: TREE=<build tree> [W=<workdir>] [COV_FIX=<fixtures>] tests/device_bt_check.sh
 set -u
@@ -188,6 +188,15 @@ v=PASS
 [ $v = FAIL ] && bad=$((bad+1))
 printf "  %-14s %s  [%s]\n" ignored "$(grep -o 'RNA_DEVICE_BT.*IGNORED.*' ig.err | head -1 | cut -c1-90)" $v
 
+# =0 is the off switch whatever the default is (PORT_DEFAULT_BOTH.md S1): nothing said, the host's answer.
+env $GPU RNA_DEVICE_BT=0 RNA_GPU_VERBOSE=1 $R --noPS < $T/C_mixed.fa > off.out 2> off.err
+v=PASS
+{ [ "$(grep -c 'RNA_DEVICE_BT' off.err)" = 0 ] && grep -q 'sweep shape:' off.err && cmp -s off.out ref_cm.out; } || v=FAIL
+[ $v = FAIL ] && bad=$((bad+1))
+printf "  %-14s %s RNA_DEVICE_BT line(s), swept, output %s  [%s]\n" "=0" "$(grep -c 'RNA_DEVICE_BT' off.err)" \
+       "$(cmp -s off.out ref_cm.out && echo identical || echo DIFF)" $v
+
+# unset: today the default is off, so nothing is said. S2 (the flip) turns this into "unset is ACTIVE".
 env $GPU $R --noPS < $T/C_mixed.fa > un.out 2> un.err
 v=PASS
 { [ "$(grep -c 'RNA_DEVICE_BT' un.err)" = 0 ] && cmp -s un.out ref_cm.out; } || v=FAIL

@@ -470,12 +470,15 @@ class cuda_pipelineTest(unittest.TestCase):
     def run_probe(self, lengths, extra):
         e = dict(os.environ, RNA_GPU_VERBOSE="1")
         for n in ("RNA_GPU_VRAM_BUDGET_MB", "RNA_VRAM_BUDGET", "RNA_BT_PIPELINE",
-                  "RNA_BT_PIPELINE_NEGCTL", "RNA_GPU_CHUNK_CELLS",
-                  "RNA_DEVICE_BT"):   # these test the HOST trace's hand-off; a device-traced chunk has none
+                  "RNA_BT_PIPELINE_NEGCTL", "RNA_GPU_CHUNK_CELLS"):
             e.pop(n, None)
+        # these test the HOST trace's hand-off, and a device-traced chunk has none: pinned
+        # off rather than left unset, which means the device trace once it is the default
+        e["RNA_DEVICE_BT"] = "0"
         e.update(extra)
         p = subprocess.run([sys.executable, "-c", PIPE_PROBE % (module_dir(), lengths)],
                            capture_output=True, text=True, timeout=600, env=e)
+        self.assertNotIn("RNA_DEVICE_BT ACTIVE", p.stderr, "RNA_DEVICE_BT=0 still traced on the device")
         line = [l for l in p.stdout.splitlines() if l.startswith("RESULT ")]
         r = json.loads(line[-1][7:]) if line else None
         inside = re.findall(r"inside vrna_mfe_batch\(\): (\d+) sub-chunk\(s\) traced beside the "
@@ -803,9 +806,10 @@ class cuda_budgetTest(unittest.TestCase):
             self.skipTest("a budget of 2 binds nothing on %d threads" % os.cpu_count())
         e = dict(os.environ, RNA_THREAD_BUDGET="2", RNA_GPU_VERBOSE="1")
         e.pop("RNA_BACKTRACK_THREADS", None)
-        e.pop("RNA_DEVICE_BT", None)   # the cap is on the HOST trace's pool; the device trace has none
+        e["RNA_DEVICE_BT"] = "0"   # the cap is on the HOST trace's pool; the device trace has none
         p = subprocess.run([sys.executable, "-c", THREAD_PROBE % module_dir()],
                            capture_output=True, text=True, timeout=600, env=e)
+        self.assertNotIn("RNA_DEVICE_BT ACTIVE", p.stderr, "RNA_DEVICE_BT=0 still traced on the device")
         line = [l for l in p.stdout.splitlines() if l.startswith("RESULT ")]
         self.assertTrue(line, "the thread probe crashed (rc %d): %s"
                         % (p.returncode, (p.stdout + p.stderr)[-800:]))

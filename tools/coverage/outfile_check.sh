@@ -6,7 +6,8 @@
 #          per-record --outfile with -j4
 #   arms:  CPU (RNA_GPU=0), GPU default, GPU multi-chunk, multi-chunk + RNA_BT_PIPELINE=1,
 #          the same with half RAM/VRAM/thread budgets, and RNA_BT_PIPELINE_NEGCTL=1, which must
-#          CHANGE the files (a bar that cannot fail proves nothing)
+#          CHANGE the files (a bar that cannot fail proves nothing); and `default`, multi-chunk with
+#          RNA_DEVICE_BT unset
 # Every arm must write the same SET of files with the same contents as the CPU (PostScript
 # %%CreationDate/%%Creator lines aside) and the same stdout. Positive evidence: the files
 # exist in the expected number, the device swept (and in several chunks where asked), the
@@ -16,13 +17,18 @@
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v miniforge | paste -sd:)
 for v in $(env | grep -o "^RNA_[A-Z0-9_]*"); do unset $v; done
 [ -n "${BARS_ENV:-}" ] && export $BARS_ENV   # an experimental arm's variables (bars.sh), after the scrub
+# The gpu/multi/pipe arms mean the HOST trace (its hand-off is what the pipeline moves), so the
+# device trace is PINNED -- to BARS_ENV's setting, else 0 -- not left unset, which means the device
+# once that is the default (PORT_DEFAULT_BOTH.md S1); pinned to 0 they must print no ACTIVE line.
+# The `default` arm is the exception: RNA_DEVICE_BT truly unset (env -u), whatever that means.
+PIN=${RNA_DEVICE_BT:-0}
 R=${TREE:-$HOME/pyq}/src/bin/RNAfold; T=${COV_FIX:-$(cd "$(dirname "$0")/../.." && pwd)/tests/fixtures}
 W=${W:-$HOME/outfile_check}; rm -rf "$W"; mkdir -p "$W"
 FA=$T/C_mixed.fa; NREC=$(grep -c '^>' "$FA")
 MULTI="RNA_GPU_CHUNK_CELLS=300000 RNA_GPU_WORK_FLOOR=0"
 ARMS=("cpu|RNA_GPU=0" "gpu|" "multi|$MULTI" "pipe|$MULTI RNA_BT_PIPELINE=1"
       "pipe_half|$MULTI RNA_BT_PIPELINE=1 RNA_RAM_BUDGET=half RNA_VRAM_BUDGET=half RNA_THREAD_BUDGET=half"
-      "negctl|$MULTI RNA_BT_PIPELINE=1 RNA_BT_PIPELINE_NEGCTL=1")
+      "negctl|$MULTI RNA_BT_PIPELINE=1 RNA_BT_PIPELINE_NEGCTL=1" "default|$MULTI")
 MODES=("per_rec|--noPS --outfile|$NREC" "one_file|--noPS --outfile=all|1" "ps||$NREC" "per_rec_j4|--noPS --outfile -j4|$NREC")
 bad=0
 
@@ -38,7 +44,8 @@ for m in "${MODES[@]}"; do
   for a in "${ARMS[@]}"; do
     IFS='|' read -r arm aenv <<< "$a"
     d=$W/$mode/$arm; mkdir -p "$d"
-    ( cd "$d" && env RNA_GPU_VERBOSE=1 $aenv "$R" $margs < "$FA" > ../$arm.stdout 2> ../$arm.err ); rc=$?
+    pre="RNA_DEVICE_BT=$PIN"; [ "$arm" = default ] && pre="-u RNA_DEVICE_BT"
+    ( cd "$d" && env $pre RNA_GPU_VERBOSE=1 $aenv "$R" $margs < "$FA" > ../$arm.stdout 2> ../$arm.err ); rc=$?
     dg=$(digest "$d"); os=$(sha1sum < $W/$mode/$arm.stdout | cut -c1-12); nf=$(ls "$d" | wc -l)
     e=$W/$mode/$arm.err; sw=$(grep -c 'sweep shape' "$e"); ev=""; v=ok
     [ -z "$ref_d" ] && { ref_d=$dg; ref_o=$os; }
@@ -76,6 +83,11 @@ for m in "${MODES[@]}"; do
     esac
     case $arm in pipe_half)
       grep -q "budget: RAM" "$e" || { v=FAIL; ev="$ev; no budget line"; } ;;
+    esac
+    case $arm in
+      default) grep -q "RNA_DEVICE_BT ACTIVE" "$e" && ev="$ev device-traced" ;;
+      cpu) ;;
+      *) [ "$PIN" = 0 ] && grep -q "RNA_DEVICE_BT ACTIVE" "$e" && { v=FAIL; ev="$ev; RNA_DEVICE_BT=0 but the device traced"; } ;;
     esac
     printf "%-11s %-10s rc %d files %3d/%-3d dir %s stdout %s sweeps %3d %s [%s]\n" \
            "$mode" "$arm" $rc "$nf" "$nwant" "$dg" "$os" "$sw" "$ev" "$v"

@@ -8,6 +8,9 @@
 #   REF_DIR, RNAFOLD, COV_FIX  as in refcheck.sh
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v miniforge | paste -sd:)
 for v in $(env | grep -o "^RNA_[A-Z0-9_]*"); do unset $v; done
+# BARS_ENV (bars.sh): an experimental arm's variables, after the scrub, as refcheck does. Without
+# this the knob arms ran at the default in every BARS_ENV session (found 2026-10-30, S1 audit).
+[ -n "${BARS_ENV:-}" ] && export $BARS_ENV
 f=$1; [ -n "$2" ] && export RNA_GPU_VRAM_BUDGET_MB=$2
 R=${RNAFOLD:-~/pyq/src/bin/RNAfold}; O=${REF_DIR:-$(cd "$(dirname "$0")/../.." && pwd)/tests/fixtures/cleanup_ref}; T=${COV_FIX:-$(cd "$(dirname "$0")/../.." && pwd)/tests/fixtures}
 tag=$f${2:+_b$2}

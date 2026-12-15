@@ -11,7 +11,8 @@
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v miniforge | paste -sd:)
 for v in $(env | grep -o "^RNA_[A-Z0-9_]*"); do unset $v; done
 # BARS_ENV: an experimental arm's variables, set after the scrub (e.g. "RNA_DEVICE_BT=1");
-# BARS_WANT: the banner that arm must print, or the check fails (positive evidence it ran).
+# BARS_WANT: the banner that arm must print, or the check fails (positive evidence it ran);
+# BARS_NOWANT: one it must not print (an OFF switch's evidence, below).
 [ -n "${BARS_ENV:-}" ] && export $BARS_ENV
 mode=$1; f=$2; [ -n "$3" ] && export RNA_GPU_VRAM_BUDGET_MB=$3
 R=${RNAFOLD:-~/pyq/src/bin/RNAfold}; O=${REF_DIR:-$(cd "$(dirname "$0")/../.." && pwd)/tests/fixtures/cleanup_ref}; T=${COV_FIX:-$(cd "$(dirname "$0")/../.." && pwd)/tests/fixtures}
@@ -34,6 +35,10 @@ case "$mode" in
             elif [ "$sw" = 0 ]; then want=" | no sweep, so no '$BARS_WANT' expected"
             else want=" | MISSING '$BARS_WANT'"; ok=FAIL; fi
           fi
+          # BARS_NOWANT: a banner the arm must NOT print -- the evidence an OFF switch took
+          # (BARS_ENV="RNA_DEVICE_BT=0 ..." once the device trace is the default: no ACTIVE).
+          if [ -n "${BARS_NOWANT:-}" ] && grep -q "$BARS_NOWANT" "$W/a.err"; then
+            want="$want | PRINTED '$BARS_NOWANT'"; ok=FAIL; fi
           echo "$tag $ok rc $a/$b same $s1 j4_same $s4 sweeps $sw (ref $sw0) sha $sha$want"
           [ $ok = PASS ];;
   *) echo "usage: $0 freeze|check <fixture> [budget_mb]"; exit 2;;
